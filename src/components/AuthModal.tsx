@@ -1,218 +1,272 @@
 import React, { useState } from 'react';
-import { Shield, User as UserIcon, X } from 'lucide-react';
-import type { Language, User } from '../types';
+import {
+  ArrowRight,
+  Compass,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  ShieldCheck,
+  Sparkles,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
+import type { Language, PlatformSettings, User } from '../types';
+import { ASSETS } from '../data/seedData';
+import { splitBrandName } from '../utils/cms';
+import { findUserByIdentifier, toPublicUser, verifyPassword } from '../utils/auth';
+import { BrandLogoMark } from './Icons';
+import { TravelCompassDecor } from './PapuaIcons';
 
 interface AuthModalProps {
   lang: Language;
-  demoUsers: User[];
+  users: User[];
+  settings: PlatformSettings;
   onClose: () => void;
   onLogin: (user: User) => void;
-  onRegisterCustomer: (payload: { name: string; email: string; phone: string }) => void;
 }
 
 export function AuthModal({
   lang,
-  demoUsers,
+  users,
+  settings,
   onClose,
   onLogin,
-  onRegisterCustomer,
 }: AuthModalProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const [brandFirst, brandRest] = splitBrandName(settings.platformName);
+  const coverImage = settings.heroImageUrl || ASSETS.heroRajaAmpat;
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const found = demoUsers.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (!found) {
+
+    const cleanId = identifier.trim();
+    if (!cleanId || !password) {
       setError(
         lang === 'id'
-          ? 'Email belum terdaftar di data demo. Gunakan tombol peran demo di bawah atau daftar akun baru.'
-          : 'Email not found in demo data. Use a demo role below or register a new customer account.'
+          ? 'Mohon isi username/email dan kata sandi.'
+          : 'Please enter your username/email and password.'
       );
       return;
     }
-    onLogin(found);
-    onClose();
-  };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !email.trim() || !phone.trim()) return;
-    onRegisterCustomer({ name: name.trim(), email: email.trim(), phone: phone.trim() });
-    onClose();
-  };
+    setSubmitting(true);
+    try {
+      const found = findUserByIdentifier(users, cleanId);
+      const ok = found
+        ? await verifyPassword(password, found.passwordSalt, found.passwordHash)
+        : false;
 
-  const roleLabels: Record<User['role'], string> = {
-    customer: lang === 'id' ? 'Pelanggan' : 'Customer',
-    operator: lang === 'id' ? 'Operator Lokal' : 'Local Operator',
-    admin: 'Admin',
-    super_admin: 'Super Admin',
+      if (!found || !ok) {
+        setError(
+          lang === 'id'
+            ? 'Username/email atau kata sandi tidak sesuai.'
+            : 'Invalid username/email or password.'
+        );
+        return;
+      }
+
+      onLogin(toPublicUser(found));
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 bg-[#0B2D48]/55 backdrop-blur-sm flex items-center justify-center p-4"
+      aria-label={lang === 'id' ? 'Portal Masuk' : 'Sign In Portal'}
+      className="fixed inset-0 z-50 bg-[#041B31]/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
     >
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl max-h-[92vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-extrabold text-[#0B2D48]">
-            {mode === 'login'
-              ? lang === 'id'
-                ? 'Masuk ke TravelersPapua'
-                : 'Sign In to TravelersPapua'
-              : lang === 'id'
-              ? 'Daftar Akun Pelanggan'
-              : 'Create Customer Account'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-full hover:bg-slate-100"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+      <div className="relative bg-white rounded-[28px] max-w-[820px] w-full overflow-hidden shadow-[0_28px_80px_rgba(3,21,40,0.45)] grid grid-cols-1 md:grid-cols-12 my-auto">
+        {/* Close Button */}
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-3.5 right-3.5 z-20 w-9 h-9 rounded-full bg-white/90 md:bg-slate-100 hover:bg-slate-200 text-[#0B2D48] flex items-center justify-center transition-colors cursor-pointer"
+          aria-label={lang === 'id' ? 'Tutup' : 'Close'}
+        >
+          <X className="w-4 h-4" />
+        </button>
 
-        <div className="inline-flex w-full p-1 bg-slate-100 rounded-full mb-5">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('login');
-              setError('');
-            }}
-            className={`flex-1 py-2 rounded-full text-xs font-bold cursor-pointer ${
-              mode === 'login' ? 'bg-white text-[#0B2D48] shadow-sm' : 'text-slate-600'
-            }`}
-          >
-            {lang === 'id' ? 'Masuk' : 'Sign In'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('register');
-              setError('');
-            }}
-            className={`flex-1 py-2 rounded-full text-xs font-bold cursor-pointer ${
-              mode === 'register' ? 'bg-white text-[#0B2D48] shadow-sm' : 'text-slate-600'
-            }`}
-          >
-            {lang === 'id' ? 'Daftar Baru' : 'Register'}
-          </button>
-        </div>
+        {/* Left Ocean Showcase Panel (Desktop/Tablet) + Compact Banner (Phone) */}
+        <div className="relative md:col-span-5 min-h-[175px] md:min-h-[480px] flex flex-col justify-between p-6 sm:p-7 text-white overflow-hidden">
+          <img
+            src={coverImage}
+            alt="Papua ocean landscape"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#031F3D]/90 via-[#054482]/78 to-[#021930]/92" />
 
-        {mode === 'login' ? (
-          <form onSubmit={handleLoginSubmit} className="space-y-3">
-            <label className="block">
-              <span className="block text-xs font-bold text-slate-700 mb-1">Email</span>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="rina.traveler@demo.id"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm"
-              />
-            </label>
-            {error && <p className="text-xs text-rose-600 bg-rose-50 px-3 py-2 rounded-xl">{error}</p>}
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-full bg-[#0066CC] hover:bg-[#0052A3] text-white text-sm font-bold cursor-pointer"
-            >
-              {lang === 'id' ? 'Masuk' : 'Sign In'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleRegisterSubmit} className="space-y-3">
-            <label className="block">
-              <span className="block text-xs font-bold text-slate-700 mb-1">
-                {lang === 'id' ? 'Nama Lengkap' : 'Full Name'}
-              </span>
-              <input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm"
-              />
-            </label>
-            <label className="block">
-              <span className="block text-xs font-bold text-slate-700 mb-1">Email</span>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm"
-              />
-            </label>
-            <label className="block">
-              <span className="block text-xs font-bold text-slate-700 mb-1">WhatsApp</span>
-              <input
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+62 812..."
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm"
-              />
-            </label>
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-full bg-[#0066CC] hover:bg-[#0052A3] text-white text-sm font-bold cursor-pointer"
-            >
-              {lang === 'id' ? 'Buat Akun' : 'Create Account'}
-            </button>
-          </form>
-        )}
-
-        {/* Clearly labeled prototype role switcher */}
-        <div className="mt-6 pt-5 border-t border-slate-100">
-          <p className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-[#0066CC]" />
-            <span>
-              {lang === 'id'
-                ? 'Akses Cepat Pratinjau Prototipe (Tanpa Password)'
-                : 'Quick Prototype Role Preview (No Password)'}
-            </span>
-          </p>
-          <p className="text-[11px] text-slate-500 mb-3">
-            {lang === 'id'
-              ? 'Autentikasi produksi menggunakan PHP Native session/cookie di cPanel.'
-              : 'Production auth will use secure PHP Native sessions/cookies on cPanel.'}
-          </p>
-          <div className="grid grid-cols-1 gap-2">
-            {demoUsers.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                onClick={() => {
-                  onLogin(u);
-                  onClose();
-                }}
-                className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-sky-100 hover:bg-sky-50 text-left transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-8 h-8 rounded-full bg-sky-100 text-[#0066CC] text-xs font-bold flex items-center justify-center shrink-0">
-                    {u.avatarInitials || <UserIcon className="w-4 h-4" />}
-                  </span>
-                  <div className="min-w-0">
-                    <span className="block text-xs font-bold text-[#0B2D48] truncate">
-                      {u.name}
-                    </span>
-                    <span className="block text-[11px] text-slate-500 truncate">{u.email}</span>
-                  </div>
-                </div>
-                <span className="text-[11px] font-bold text-[#0066CC] shrink-0 ml-2">
-                  {roleLabels[u.role]}
-                </span>
-              </button>
-            ))}
+          {/* Subtle floating compass decoration */}
+          <div className="hidden md:block absolute -right-5 top-16 w-28 h-28 opacity-40 pointer-events-none">
+            <TravelCompassDecor className="w-full h-full" />
           </div>
+
+          {/* Live Brand Badge */}
+          <div className="relative z-10 inline-flex items-center gap-2 self-start px-3.5 py-2 rounded-full bg-white/14 backdrop-blur-md border border-white/20">
+            <BrandLogoMark
+              customLogoSrc={settings.logoUrl}
+              alt={settings.platformName}
+              className="w-6 h-5 shrink-0"
+            />
+            <span className="text-sm font-extrabold tracking-tight text-white">
+              {brandFirst}
+              {brandRest && <span className="text-[#FACC15]">{brandRest}</span>}
+            </span>
+          </div>
+
+          {/* Showcase Copy */}
+          <div className="relative z-10 mt-6 md:mt-auto space-y-3">
+            <p className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.2em] text-[#FACC15]">
+              <Sparkles className="w-3 h-3" />
+              <span>{lang === 'id' ? 'Akses Portal' : 'Portal Access'}</span>
+            </p>
+            <h2 className="text-2xl sm:text-[26px] font-extrabold leading-[1.12] tracking-tight">
+              {lang === 'id'
+                ? 'Kendali Penuh Perjalanan Papua'
+                : 'Unified Control for Papua Travel'}
+            </h2>
+            <p className="hidden md:block text-xs text-sky-100/85 leading-relaxed">
+              {lang === 'id'
+                ? 'Satu pintu masuk modern untuk mengelola destinasi, paket trip, pemesanan, dan konten website Anda.'
+                : 'One modern gateway to manage destinations, trip packages, bookings, and website content.'}
+            </p>
+
+            <div className="hidden md:flex flex-col gap-2 pt-3 border-t border-white/15 text-[11.5px] text-sky-50/90">
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-lg bg-white/12 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
+                </span>
+                <span>{lang === 'id' ? 'Verifikasi kredensial terenkripsi' : 'Encrypted credential verification'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-lg bg-white/12 flex items-center justify-center shrink-0">
+                  <Compass className="w-3.5 h-3.5 text-[#FACC15]" />
+                </span>
+                <span>{lang === 'id' ? 'Pengelolaan konten langsung (Live CMS)' : 'Live content management (CMS)'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Clean Modern Login Form */}
+        <div className="md:col-span-7 p-6 sm:p-9 lg:p-10 flex flex-col justify-center bg-white">
+          <div className="mb-6">
+            <h1 className="text-2xl font-extrabold text-[#0B2D48] tracking-tight">
+              {lang === 'id' ? 'Selamat Datang' : 'Welcome Back'}
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-slate-500">
+              {lang === 'id'
+                ? 'Silakan masuk menggunakan username atau email akun Anda.'
+                : 'Sign in with your account username or email.'}
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4" autoComplete="on">
+            <label className="block">
+              <span className="block text-xs font-bold text-[#0B2D48] mb-1.5">
+                {lang === 'id' ? 'Username atau Email' : 'Username or Email'}
+              </span>
+              <div className="relative">
+                <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  name="username"
+                  autoComplete="username"
+                  required
+                  value={identifier}
+                  onChange={(e) => {
+                    setIdentifier(e.target.value);
+                    if (error) setError('');
+                  }}
+                  placeholder={lang === 'id' ? 'Masukkan username atau email' : 'Enter username or email'}
+                  className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-[#0066CC] focus:outline-none focus:ring-3 focus:ring-[#0066CC]/15 text-sm text-[#0B2D48] transition-all"
+                />
+              </div>
+            </label>
+
+            <label className="block">
+              <span className="block text-xs font-bold text-[#0B2D48] mb-1.5">
+                {lang === 'id' ? 'Kata Sandi' : 'Password'}
+              </span>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError('');
+                  }}
+                  placeholder={lang === 'id' ? 'Masukkan kata sandi' : 'Enter password'}
+                  className="w-full h-11 pl-10 pr-11 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-[#0066CC] focus:outline-none focus:ring-3 focus:ring-[#0066CC]/15 text-sm text-[#0B2D48] transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg hover:bg-slate-200/70 text-slate-500 flex items-center justify-center cursor-pointer transition-colors"
+                  aria-label={
+                    showPassword
+                      ? lang === 'id'
+                        ? 'Sembunyikan kata sandi'
+                        : 'Hide password'
+                      : lang === 'id'
+                      ? 'Lihat kata sandi'
+                      : 'Show password'
+                  }
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </label>
+
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200/80 px-3.5 py-2.5 rounded-xl"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 mt-1.5 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full h-11 mt-1 rounded-xl bg-gradient-to-r from-[#0B3B73] to-[#0066CC] hover:from-[#082E5B] hover:to-[#0052A3] disabled:opacity-70 text-white text-sm font-bold shadow-[0_10px_24px_rgba(0,102,204,0.28)] flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.99]"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{lang === 'id' ? 'Memverifikasi...' : 'Verifying...'}</span>
+                </>
+              ) : (
+                <>
+                  <span>{lang === 'id' ? 'Masuk ke Dashboard' : 'Sign In to Dashboard'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="mt-6 pt-5 border-t border-slate-100 text-[11px] text-slate-400 text-center">
+            {lang === 'id'
+              ? 'Penambahan akun baru dan pengaturan peran dikelola oleh Super Admin.'
+              : 'New accounts and role assignments are managed by the Super Admin.'}
+          </p>
         </div>
       </div>
     </div>

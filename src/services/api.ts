@@ -36,7 +36,7 @@ import { mergeSettingsWithDefaults } from '../utils/cms';
 export const API_BASE_URL: string = (import.meta.env?.VITE_API_BASE_URL as string | undefined) || '';
 export const IS_DEMO_MODE = !API_BASE_URL;
 
-const STORAGE_KEY = 'travelerspapua_store_v2';
+const STORAGE_KEY = 'travelerspapua_store_v3';
 
 export interface AppStoreState {
   users: User[];

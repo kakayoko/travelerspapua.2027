@@ -37,11 +37,14 @@ export interface BilingualText {
 export interface User {
   id: number;
   name: string;
+  username?: string;
   email: string;
   phone: string;
   role: UserRole;
   operatorId?: number;
   avatarInitials: string;
+  passwordHash?: string;
+  passwordSalt?: string;
   createdAt: string;
 }
 

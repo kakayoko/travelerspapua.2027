@@ -72,57 +72,69 @@ export function HomePage({
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || !tripsSectionRef.current) return;
+    const scopeEl = tripsSectionRef.current;
+    if (prefersReduced || !scopeEl) return;
 
     gsap.registerPlugin(ScrollTrigger);
     const ctx = gsap.context(() => {
-      gsap.fromTo(
-        '[data-trips-header]',
-        { y: 20, opacity: 0.01 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.65,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-          scrollTrigger: {
-            trigger: tripsSectionRef.current,
-            start: 'top 92%',
-            once: true,
-          },
-        }
-      );
+      const headerEl = scopeEl.querySelector<HTMLElement>('[data-trips-header]');
+      const gridEl = scopeEl.querySelector<HTMLElement>('[data-trips-grid]');
+      const cardEls = scopeEl.querySelectorAll<HTMLElement>('[data-trip-card]');
+      const parallaxEls = scopeEl.querySelectorAll<HTMLElement>('[data-trip-parallax]');
 
-      gsap.fromTo(
-        '[data-trip-card]',
-        { y: 34, opacity: 0.01, scale: 0.97 },
-        {
-          y: 0,
-          opacity: 1,
-          scale: 1,
-          duration: 0.72,
-          stagger: 0.12,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-          scrollTrigger: {
-            trigger: '[data-trips-grid]',
-            start: 'top 90%',
-            once: true,
-          },
-        }
-      );
+      if (headerEl) {
+        gsap.fromTo(
+          headerEl,
+          { y: 20, opacity: 0.01 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: scopeEl,
+              start: 'top 92%',
+              once: true,
+            },
+          }
+        );
+      }
 
-      gsap.to('[data-trip-parallax]', {
-        yPercent: -6,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: tripsSectionRef.current,
-          start: 'top bottom',
-          end: 'bottom top',
-          scrub: 0.8,
-        },
-      });
-    }, tripsSectionRef);
+      if (gridEl && cardEls.length) {
+        gsap.fromTo(
+          cardEls,
+          { y: 34, opacity: 0.01, scale: 0.97 },
+          {
+            y: 0,
+            opacity: 1,
+            scale: 1,
+            duration: 0.72,
+            stagger: 0.12,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: gridEl,
+              start: 'top 90%',
+              once: true,
+            },
+          }
+        );
+      }
+
+      if (parallaxEls.length) {
+        gsap.to(parallaxEls, {
+          yPercent: -6,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: scopeEl,
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: 0.8,
+          },
+        });
+      }
+    }, scopeEl);
 
     return () => ctx.revert();
   }, [featuredPackages.length]);

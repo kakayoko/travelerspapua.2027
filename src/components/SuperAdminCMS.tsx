@@ -25,6 +25,7 @@ import {
 } from '../utils/cms';
 import { BrandLogoMark } from './Icons';
 import { SemanticStatus } from './DashboardShell';
+import { hashPassword } from '../utils/auth';
 
 export function ImagePickerField({
   lang,
@@ -580,31 +581,70 @@ export function UsersManagerPanel({
   const [query, setQuery] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [role, setRole] = useState<UserRole>('customer');
 
   const filtered = users.filter(
     (u) =>
       u.name.toLowerCase().includes(query.toLowerCase()) ||
+      (u.username || '').toLowerCase().includes(query.toLowerCase()) ||
       u.email.toLowerCase().includes(query.toLowerCase()) ||
       u.role.toLowerCase().includes(query.toLowerCase())
   );
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
     if (!name.trim() || !email.trim()) return;
-    onCreateUser({
-      name: name.trim(),
-      email: email.trim(),
-      phone: phone.trim() || '+62 812-0000-0000',
-      role,
-    });
-    setName('');
-    setEmail('');
-    setPhone('');
-    setRole('customer');
-    setShowAdd(false);
+    const cleanUsername = username.trim().toLowerCase().replace(/\s+/g, '');
+    if (cleanUsername && users.some((u) => (u.username || '').toLowerCase() === cleanUsername)) {
+      setFormError(
+        lang === 'id' ? 'Username sudah digunakan.' : 'Username is already taken.'
+      );
+      return;
+    }
+    if (users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase())) {
+      setFormError(
+        lang === 'id' ? 'Email sudah terdaftar.' : 'Email is already registered.'
+      );
+      return;
+    }
+    if (password.length < 6) {
+      setFormError(
+        lang === 'id'
+          ? 'Kata sandi minimal 6 karakter.'
+          : 'Password must be at least 6 characters.'
+      );
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const { salt, hash } = await hashPassword(password);
+      onCreateUser({
+        name: name.trim(),
+        username: cleanUsername || undefined,
+        email: email.trim(),
+        phone: phone.trim() || '+62 812-0000-0000',
+        role,
+        passwordSalt: salt,
+        passwordHash: hash,
+      });
+      setName('');
+      setUsername('');
+      setEmail('');
+      setPhone('');
+      setPassword('');
+      setRole('customer');
+      setShowAdd(false);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -650,7 +690,14 @@ export function UsersManagerPanel({
                         {u.avatarInitials}
                       </span>
                       <div className="min-w-0">
-                        <p className="font-bold text-[#0B2D48] truncate">{u.name}</p>
+                        <p className="font-bold text-[#0B2D48] truncate">
+                          {u.name}
+                          {u.username && (
+                            <span className="ml-1.5 text-[11px] font-semibold text-[#0066CC]">
+                              @{u.username}
+                            </span>
+                          )}
+                        </p>
                         <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
                       </div>
                     </div>
@@ -729,6 +776,33 @@ export function UsersManagerPanel({
                 className="w-full h-9 px-3 rounded-xl border border-slate-200 text-sm"
               />
             </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block">
+                <span className="block text-xs font-bold text-slate-700 mb-1">
+                  Username
+                </span>
+                <input
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="cth: operator_raja"
+                  className="w-full h-9 px-3 rounded-xl border border-slate-200 text-sm"
+                />
+              </label>
+              <label className="block">
+                <span className="block text-xs font-bold text-slate-700 mb-1">
+                  {lang === 'id' ? 'Kata Sandi' : 'Password'}
+                </span>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Min. 6 karakter"
+                  className="w-full h-9 px-3 rounded-xl border border-slate-200 text-sm"
+                />
+              </label>
+            </div>
             <label className="block">
               <span className="block text-xs font-bold text-slate-700 mb-1">Email</span>
               <input
@@ -765,19 +839,34 @@ export function UsersManagerPanel({
                 </select>
               </label>
             </div>
+            {formError && (
+              <p className="text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl">
+                {formError}
+              </p>
+            )}
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowAdd(false)}
-                className="h-9 px-4 rounded-xl border border-slate-200 text-xs font-bold"
+                onClick={() => {
+                  setShowAdd(false);
+                  setFormError('');
+                }}
+                className="h-9 px-4 rounded-xl border border-slate-200 text-xs font-bold cursor-pointer"
               >
                 {lang === 'id' ? 'Batal' : 'Cancel'}
               </button>
               <button
                 type="submit"
-                className="h-9 px-5 rounded-xl bg-[#0066CC] text-white text-xs font-bold cursor-pointer"
+                disabled={saving}
+                className="h-9 px-5 rounded-xl bg-[#0066CC] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
               >
-                {lang === 'id' ? 'Simpan Akun' : 'Save User'}
+                {saving
+                  ? lang === 'id'
+                    ? 'Menyimpan...'
+                    : 'Saving...'
+                  : lang === 'id'
+                  ? 'Simpan Akun'
+                  : 'Save User'}
               </button>
             </div>
           </form>

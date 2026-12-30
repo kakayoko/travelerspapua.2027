@@ -118,11 +118,12 @@ export function PackagesListPage({
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || !gridRef.current) return;
+    const scopeEl = gridRef.current;
+    if (prefersReduced || !scopeEl) return;
 
     gsap.registerPlugin(ScrollTrigger);
     const ctx = gsap.context(() => {
-      const cards = gsap.utils.toArray<HTMLElement>('[data-catalog-card]');
+      const cards = Array.from(scopeEl.querySelectorAll<HTMLElement>('[data-catalog-card]'));
       if (!cards.length) return;
 
       gsap.set(cards, { y: 28, opacity: 0.01 });
@@ -143,7 +144,7 @@ export function PackagesListPage({
       });
 
       requestAnimationFrame(() => ScrollTrigger.refresh());
-    }, gridRef);
+    }, scopeEl);
 
     return () => ctx.revert();
   }, [filtered]);

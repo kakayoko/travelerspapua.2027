@@ -25,6 +25,7 @@ import {
   type AppStoreState,
 } from './services/api';
 import { canAccessSuperAdminCMS, canDeleteUser } from './utils/cms';
+import { toPublicUser } from './utils/auth';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomePage } from './components/HomePage';
@@ -47,7 +48,7 @@ import { FloatingPillDock } from './components/FloatingPillDock';
 import { OfflineIndicator } from './components/PWAComponents';
 import { scrollToTopImmediate, useLenisSmoothScroll } from './hooks/useSmoothScroll';
 
-const SESSION_KEY = 'travelerspapua_demo_user_v1';
+const SESSION_KEY = 'travelerspapua_session_v2';
 
 export default function App() {
   useLenisSmoothScroll();
@@ -59,7 +60,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
-      return raw ? (JSON.parse(raw) as User) : null;
+      return raw ? toPublicUser(JSON.parse(raw) as User) : null;
     } catch {
       return null;
     }
@@ -101,11 +102,13 @@ export default function App() {
   };
 
   const handleLogin = (user: User) => {
-    setCurrentUser(user);
+    const safeUser = toPublicUser(user);
+    setCurrentUser(safeUser);
+    navigate({ page: 'dashboard' });
     showToast(
       lang === 'id'
-        ? `Masuk sebagai ${user.name} (${user.role}).`
-        : `Signed in as ${user.name} (${user.role}).`
+        ? `Selamat datang, ${safeUser.name}.`
+        : `Welcome back, ${safeUser.name}.`
     );
   };
 
@@ -113,27 +116,6 @@ export default function App() {
     setCurrentUser(null);
     navigate({ page: 'home' });
     showToast(lang === 'id' ? 'Anda telah keluar.' : 'Signed out.');
-  };
-
-  const handleRegisterCustomer = (payload: { name: string; email: string; phone: string }) => {
-    const newUser: User = {
-      id: Math.max(100, ...store.users.map((u) => u.id)) + 1,
-      name: payload.name,
-      email: payload.email,
-      phone: payload.phone,
-      role: 'customer',
-      avatarInitials: payload.name
-        .split(' ')
-        .slice(0, 2)
-        .map((w) => w[0]?.toUpperCase() || '')
-        .join(''),
-      createdAt: new Date().toISOString(),
-    };
-    const nextStore = { ...store, users: [...store.users, newUser] };
-    setStore(nextStore);
-    saveStore(nextStore);
-    setCurrentUser(newUser);
-    showToast(lang === 'id' ? 'Akun pelanggan dibuat!' : 'Customer account created!');
   };
 
   const handleSubmitBooking = (payload: {
@@ -902,10 +884,10 @@ export default function App() {
       {authOpen && (
         <AuthModal
           lang={lang}
-          demoUsers={store.users.slice(0, 4)}
+          users={store.users}
+          settings={store.settings}
           onClose={() => setAuthOpen(false)}
           onLogin={handleLogin}
-          onRegisterCustomer={handleRegisterCustomer}
         />
       )}
 
