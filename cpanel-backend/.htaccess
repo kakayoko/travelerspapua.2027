@@ -1,0 +1,20 @@
+RewriteEngine On
+
+# Force HTTPS on cPanel (Flaz Cloud)
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Route /api/v1/* to PHP Native REST API
+RewriteRule ^api/v1/(.*)$ api/index.php [QSA,L]
+
+# SPA Fallback for static Vite React build inside public_html
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /index.html [L]
+
+# Protect sensitive files
+<FilesMatch "(^\.|config\.php|schema\.sql|composer\.(json|lock))$">
+  Require all denied
+</FilesMatch>
+
+Options -Indexes
