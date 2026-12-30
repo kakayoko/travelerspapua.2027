@@ -24,7 +24,7 @@ import {
   CenderawasihIcon,
   HonaiIcon,
   NokenIcon,
-  SoapBubbleDecor,
+  TravelCompassDecor,
   TifaDrumDecor,
   TifaMiniIcon,
   TrustCommunityBadge,
@@ -189,9 +189,9 @@ export function HomePage({
           <div className="absolute inset-0 bg-gradient-to-t from-[#F5FAFF] via-[#E0F2FE]/12 to-[#042B55]/18" />
         </div>
 
-        {/* Left translucent floating bubble */}
-        <div className="hidden sm:block absolute top-10 left-4 lg:left-6 w-12 h-12 lg:w-16 lg:h-16 pointer-events-none animate-float-slow z-10 opacity-90">
-          <SoapBubbleDecor />
+        {/* Animated explorer compass rose travel icon */}
+        <div className="hidden sm:block absolute top-10 left-4 lg:left-6 w-14 h-14 lg:w-[72px] lg:h-[72px] pointer-events-none animate-float-slow z-10 drop-shadow-md">
+          <TravelCompassDecor className="w-full h-full" />
         </div>
 
         {/* Authentic Papua Carved Tifa Drum + tropical foliage (Left edge matching mockup) */}

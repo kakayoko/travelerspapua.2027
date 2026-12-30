@@ -128,20 +128,41 @@ export function BackpackCompassDecor({ className = '' }: { className?: string })
   );
 }
 
-export function SoapBubbleDecor({ className = '' }: { className?: string }) {
+export function TravelCompassDecor({ className = '' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      <defs>
-        <radialGradient id="bubbleGrad" cx="35%" cy="30%" r="70%">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
-          <stop offset="55%" stopColor="#7DD3FC" stopOpacity="0.22" />
-          <stop offset="85%" stopColor="#F0ABFC" stopOpacity="0.26" />
-          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.72" />
-        </radialGradient>
-      </defs>
-      <circle cx="32" cy="32" r="28" fill="url(#bubbleGrad)" stroke="#FFFFFF" strokeWidth="1.6" strokeOpacity="0.85" />
-      <ellipse cx="22" cy="20" rx="8" ry="4.5" transform="rotate(-32 22 20)" fill="#FFFFFF" opacity="0.9" />
-      <circle cx="44" cy="46" r="2.8" fill="#FFFFFF" opacity="0.7" />
+    <svg viewBox="0 0 80 80" fill="none" className={className} aria-hidden="true">
+      {/* Subtle rotating dashed flight/route ring */}
+      <g className="animate-spin-slow" style={{ transformOrigin: '40px 40px' }}>
+        <circle
+          cx="40"
+          cy="40"
+          r="34"
+          stroke="#FFFFFF"
+          strokeWidth="1.5"
+          strokeDasharray="4 5"
+          strokeOpacity="0.65"
+        />
+        <circle cx="40" cy="6" r="2.6" fill="#FACC15" />
+        <circle cx="74" cy="40" r="1.8" fill="#FFFFFF" opacity="0.85" />
+      </g>
+
+      {/* Clean crisp compass bezel (no bubble look) */}
+      <circle cx="40" cy="40" r="24" fill="#04366B" fillOpacity="0.5" stroke="#FDE68A" strokeWidth="2.2" />
+      <circle cx="40" cy="40" r="19" stroke="#FFFFFF" strokeWidth="0.9" strokeOpacity="0.35" />
+
+      {/* Cardinal compass ticks */}
+      <text x="40" y="25.5" textAnchor="middle" fill="#FACC15" fontSize="6.5" fontWeight="800" fontFamily="sans-serif">N</text>
+      <path d="M40 57 L40 59.5 M20.5 40 L23 40 M57 40 L59.5 40" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" opacity="0.75" />
+
+      {/* Secondary star points */}
+      <path d="M40 31 L43 37 L49 40 L43 43 L40 49 L37 43 L31 40 L37 37 Z" fill="#FFFFFF" fillOpacity="0.25" />
+
+      {/* Smoothly swaying dual-tone compass needle */}
+      <g className="animate-needle-sway" style={{ transformOrigin: '40px 40px' }}>
+        <path d="M40 27 L44.2 40 L40 38.5 L35.8 40 Z" fill="#EF4444" />
+        <path d="M40 53 L44.2 40 L40 41.5 L35.8 40 Z" fill="#FFFFFF" />
+        <circle cx="40" cy="40" r="3" fill="#FACC15" stroke="#0B2D48" strokeWidth="1.2" />
+      </g>
     </svg>
   );
 }

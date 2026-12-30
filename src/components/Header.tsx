@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
   Compass,
   Globe,
@@ -36,7 +36,6 @@ export function Header({
   const [brandFirst, brandRest] = splitBrandName(settings.platformName);
   const t = TRANSLATIONS[lang];
   const isDashboard = route.page === 'dashboard';
-  const activeMobilePillRef = useRef<HTMLButtonElement | null>(null);
 
   const navItems: {
     id: string;
@@ -83,19 +82,6 @@ export function Header({
       icon: Mail,
     },
   ];
-
-  const activeTripType = route.page === 'packages' ? route.tripType : undefined;
-
-  // Ensure active pill scrolls cleanly into view inside the compact phone/tablet floating menu bar
-  useEffect(() => {
-    if (activeMobilePillRef.current) {
-      activeMobilePillRef.current.scrollIntoView({
-        behavior: 'smooth',
-        inline: 'center',
-        block: 'nearest',
-      });
-    }
-  }, [route.page, activeTripType]);
 
   const handleDashboardClick = () => {
     if (user) {
@@ -204,12 +190,11 @@ export function Header({
         </div>
       </header>
 
-      {/* Sticky Floating Pill Navigation Menu — ONLY the menu follows scroll on ALL devices */}
-      <div className="sticky top-0 z-40 w-full px-2.5 sm:px-4 lg:px-6 pt-1 pb-1.5 lg:pt-2.5 lg:-mt-[68px] pointer-events-none">
+      {/* Sticky Floating Pill Navigation Menu — desktop/laptop/computer ONLY, aligned flush with logo & language pills */}
+      <div className="hidden lg:block sticky top-0 z-40 w-full px-6 pt-2.5 pb-1.5 -mt-[68px] pointer-events-none">
         <div className="max-w-[1380px] mx-auto flex justify-center min-w-0">
-          {/* Desktop Floating Pill Menu */}
           <nav
-            className="pointer-events-auto hidden lg:flex items-center gap-1 h-[52px] px-2 rounded-full bg-white/95 backdrop-blur-xl border border-sky-100/90 shadow-[0_10px_28px_rgba(6,45,72,0.13)] max-w-full overflow-x-auto no-scrollbar"
+            className="pointer-events-auto flex items-center gap-1 h-[52px] px-2 rounded-full bg-white/95 backdrop-blur-xl border border-sky-100/90 shadow-[0_10px_28px_rgba(6,45,72,0.13)] max-w-full overflow-x-auto no-scrollbar"
             aria-label={lang === 'id' ? 'Navigasi Utama' : 'Main Navigation'}
           >
             {navItems.map((item) => (
@@ -234,37 +219,6 @@ export function Header({
                 <span>{item.label}</span>
               </button>
             ))}
-          </nav>
-
-          {/* Phone & Tablet Floating Pill Menu */}
-          <nav
-            className="pointer-events-auto inline-flex lg:hidden items-center gap-0.5 sm:gap-1 h-9 sm:h-10 max-w-full px-1 sm:px-1.5 rounded-full bg-white/95 backdrop-blur-xl border border-sky-100/90 shadow-[0_10px_26px_rgba(6,45,72,0.13)] overflow-x-auto no-scrollbar snap-x"
-            aria-label={lang === 'id' ? 'Navigasi Utama' : 'Main Navigation'}
-          >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  ref={item.active ? activeMobilePillRef : null}
-                  type="button"
-                  onClick={() => onNavigate(item.target)}
-                  aria-current={item.active ? 'page' : undefined}
-                  className={`snap-center inline-flex items-center gap-1 h-7 sm:h-8 px-2 sm:px-3 rounded-full text-[10.5px] sm:text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    item.active
-                      ? 'bg-[#0066CC] text-white shadow-xs'
-                      : 'text-[#0B2D48]/90 hover:text-[#005BB5] hover:bg-sky-50'
-                  }`}
-                >
-                  <Icon
-                    className={`hidden sm:block w-3.5 h-3.5 shrink-0 ${
-                      item.active ? 'text-white' : 'text-[#0066CC]'
-                    }`}
-                  />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
           </nav>
         </div>
       </div>
