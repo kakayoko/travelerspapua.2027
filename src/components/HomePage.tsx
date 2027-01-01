@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
@@ -78,7 +79,7 @@ export function HomePage({
   const t = TRANSLATIONS[lang];
   const [openFaqId, setOpenFaqId] = useState<number | null>(faqs[0]?.id ?? null);
   const [policyTab, setPolicyTab] = useState<'terms' | 'privacy' | 'cancellation'>('terms');
-  const [tourFilter, setTourFilter] = useState<string>('all');
+  const [selectedTourCategory, setSelectedTourCategory] = useState<string | null>(null);
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -123,25 +124,48 @@ export function HomePage({
   const activeTourCategories = categories
     .filter((c) => c.group === 'trip_type' && c.active)
     .sort((a, b) => a.sortOrder - b.sortOrder);
-  const tourTabs: ReadonlyArray<{ slug: string; label: string }> = [
-    { slug: 'all', label: lang === 'id' ? `Semua (${publishedPackages.length})` : `All (${publishedPackages.length})` },
-    ...(activeTourCategories.length > 0
-      ? activeTourCategories.map((c) => ({
-          slug: c.slug,
-          label: c.name[lang] || c.name.id,
-        }))
+  const tourCategories: ReadonlyArray<{
+    slug: string;
+    name: string;
+    description: string;
+    imageUrl: string | null;
+    fallbackTheme: 'wamena' | 'ocean' | 'forest' | 'coast';
+    count: number;
+  }> = (
+    activeTourCategories.length > 0
+      ? activeTourCategories.map((c) => {
+          const matching = publishedPackages.filter((p) => p.tripType === c.slug);
+          return {
+            slug: c.slug,
+            name: c.name[lang] || c.name.id,
+            description: c.description?.[lang] || c.description?.id || '',
+            imageUrl: c.imageUrl || matching[0]?.imageUrl || null,
+            fallbackTheme: matching[0]?.imageFallbackTheme ?? 'ocean',
+            count: matching.length,
+          };
+        })
       : [
-          { slug: 'group_tours', label: 'Group Tours' },
-          { slug: 'underwater_tours', label: 'Underwater Tours' },
-          { slug: 'culture_tours', label: 'Culture Tours' },
-          { slug: 'trekking_tours', label: 'Trekking Tours' },
-          { slug: 'wildlife_nature_tours', label: 'Wildlife / Nature Tours' },
-        ]),
-  ];
-  const filteredTours =
-    tourFilter === 'all'
-      ? publishedPackages.slice(0, 6)
-      : publishedPackages.filter((p) => p.tripType === tourFilter);
+          { slug: 'group_tours', name: 'Group Tours', description: lang === 'id' ? 'Perjalanan seru bersama rombongan' : 'Fun shared group journeys' },
+          { slug: 'underwater_tours', name: 'Underwater Tours', description: lang === 'id' ? 'Diving & snorkeling terbaik Papua' : 'Best diving & snorkeling' },
+          { slug: 'culture_tours', name: 'Culture Tours', description: lang === 'id' ? 'Tradisi & kampung adat autentik' : 'Authentic tribal heritage' },
+          { slug: 'trekking_tours', name: 'Trekking Tours', description: lang === 'id' ? 'Pendakian karst & lembah alam' : 'Karst & valley trekking' },
+          { slug: 'wildlife_nature_tours', name: 'Wildlife / Nature Tours', description: lang === 'id' ? 'Birdwatching & ekosistem liar' : 'Birdwatching & wild nature' },
+        ].map((item) => {
+          const matching = publishedPackages.filter((p) => p.tripType === item.slug);
+          return {
+            ...item,
+            imageUrl: matching[0]?.imageUrl || null,
+            fallbackTheme: matching[0]?.imageFallbackTheme ?? 'ocean',
+            count: matching.length,
+          };
+        })
+  );
+  const activeCategoryMeta = selectedTourCategory
+    ? tourCategories.find((c) => c.slug === selectedTourCategory) ?? null
+    : null;
+  const filteredTours = selectedTourCategory
+    ? publishedPackages.filter((p) => p.tripType === selectedTourCategory)
+    : [];
   const aboutTitle =
     settings.aboutPage?.title?.[lang] || 'Jelajahi Jejak Tersembunyi Papua, Indonesia';
   const aboutBody =
@@ -429,7 +453,7 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 4. TOURS BY CATEGORY — compact responsive cards with interactive 5-category tabs */}
+      {/* 4. TOURS BY CATEGORY — category cards first, matching tours revealed on click */}
       <section
         ref={tripsSectionRef}
         id="tours"
@@ -437,156 +461,231 @@ export function HomePage({
       >
         <div
           data-trips-header
-          className="flex flex-wrap sm:flex-nowrap items-end justify-between gap-2 sm:gap-4 mb-2.5 sm:mb-3.5"
+          className="flex flex-wrap sm:flex-nowrap items-end justify-between gap-2 sm:gap-4 mb-3 sm:mb-4"
         >
           <div>
             <p className="text-[10px] sm:text-xs font-extrabold tracking-[0.14em] text-[#0066CC]">
-              {lang === 'id' ? 'PAKET TOURS PAPUA' : 'PAPUA TOUR PACKAGES'}
+              {lang === 'id' ? 'KATEGORI TOURS PAPUA' : 'PAPUA TOUR CATEGORIES'}
             </p>
             <h2 className="mt-0.5 text-lg sm:text-2xl font-extrabold text-[#0B2D48] leading-tight">
-              {lang === 'id' ? 'Pilih Kategori Tour Anda' : 'Choose Your Tour Category'}
+              {activeCategoryMeta
+                ? activeCategoryMeta.name
+                : lang === 'id'
+                ? 'Pilih Kategori Tour Anda'
+                : 'Choose Your Tour Category'}
             </h2>
+            {activeCategoryMeta?.description && (
+              <p className="mt-0.5 text-xs text-slate-600">
+                {activeCategoryMeta.description}
+              </p>
+            )}
           </div>
           <button
             type="button"
-            onClick={() => onNavigate({ page: 'packages', tripType: tourFilter })}
+            onClick={() =>
+              onNavigate({
+                page: 'packages',
+                tripType: selectedTourCategory ?? 'all',
+              })
+            }
             className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#0066CC] hover:text-[#004A99] cursor-pointer whitespace-nowrap"
           >
-            <span>{t.featured.viewAll}</span>
+            <span>
+              {activeCategoryMeta
+                ? lang === 'id'
+                  ? 'Lihat di Katalog'
+                  : 'View in Catalog'
+                : t.featured.viewAll}
+            </span>
             <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         </div>
 
-        {/* Scrollable compact 5-category pills */}
-        <div
-          role="tablist"
-          aria-label={lang === 'id' ? 'Filter kategori tour' : 'Filter tour categories'}
-          className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2.5 no-scrollbar"
-        >
-          {tourTabs.map((tab) => {
-            const active = tourFilter === tab.slug;
-            return (
+        {!selectedTourCategory ? (
+          /* Default View: Compact Category Cards Grid (No upfront trips dump) */
+          <div
+            data-category-grid
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3"
+          >
+            {tourCategories.map((cat) => (
               <button
-                key={tab.slug}
+                key={cat.slug}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTourFilter(tab.slug)}
-                className={`px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-[#0066CC] border-[#0066CC] text-white shadow-xs'
-                    : 'bg-white border-sky-100 text-[#0B2D48] hover:border-[#0066CC]/45 hover:text-[#0066CC]'
-                }`}
+                data-category-card={cat.slug}
+                onClick={() => setSelectedTourCategory(cat.slug)}
+                className="group relative h-[156px] sm:h-[178px] lg:h-[192px] rounded-2xl overflow-hidden text-left shadow-sm hover:shadow-lg transition-all hover:-translate-y-0.5 cursor-pointer border border-sky-100/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0066CC]"
+                aria-label={`${cat.name} — ${cat.count} ${lang === 'id' ? 'Tour' : 'Tours'}`}
               >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+                <ResilientImage
+                  src={cat.imageUrl}
+                  alt={cat.name}
+                  fallbackTheme={cat.fallbackTheme}
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#04213B]/92 via-[#04213B]/38 to-[#04213B]/15" />
 
-        {filteredTours.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-sky-100 p-6 text-center text-xs sm:text-sm text-slate-600">
-            {lang === 'id'
-              ? 'Belum ada paket untuk kategori ini saat ini.'
-              : 'No packages are currently listed in this category.'}
+                <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#FACC15] text-[#0B2D48] text-[10px] font-extrabold shadow-xs tabular-nums">
+                  {cat.count} {cat.count === 1 ? 'Tour' : 'Tours'}
+                </span>
+
+                <div className="absolute inset-x-0 bottom-0 p-3 flex flex-col gap-1">
+                  <div className="flex items-end justify-between gap-2">
+                    <h3 className="text-[13px] sm:text-sm font-extrabold text-white leading-tight">
+                      {cat.name}
+                    </h3>
+                    <span className="w-6 h-6 rounded-full bg-white/95 text-[#0B2D48] group-hover:bg-[#FACC15] flex items-center justify-center shrink-0 transition-colors">
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  {cat.description && (
+                    <p className="text-[10.5px] sm:text-[11px] text-sky-100/90 leading-snug line-clamp-2">
+                      {cat.description}
+                    </p>
+                  )}
+                </div>
+              </button>
+            ))}
           </div>
         ) : (
-          <div
-            data-trips-grid
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5"
-          >
-            {filteredTours.map((pkg) => {
-              const dest = destinations.find((d) => d.id === pkg.destinationId);
-              const nextSchedule = pkg.schedules[0];
-              const remaining = nextSchedule ? getRemainingQuota(nextSchedule) : 0;
-              const netPrice = pkg.pricePerPax - pkg.discountPerPax;
-              const catLabel = getCategoryLabel(categories, pkg.tripType, lang);
+          /* Selected Category View: Back + Quick Switch Pills + All Matching Tours */
+          <div className="space-y-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              <button
+                type="button"
+                data-category-back
+                onClick={() => setSelectedTourCategory(null)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold bg-[#0B3B73] text-white hover:bg-[#0066CC] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{lang === 'id' ? 'Semua Kategori' : 'All Categories'}</span>
+              </button>
 
-              return (
-                <article
-                  key={pkg.id}
-                  data-trip-card
-                  className="bg-white rounded-xl sm:rounded-2xl overflow-hidden border border-sky-100/90 shadow-xs hover:shadow-md transition-all flex flex-row sm:flex-col group"
-                >
+              {tourCategories.map((cat) => {
+                const active = selectedTourCategory === cat.slug;
+                return (
                   <button
+                    key={cat.slug}
                     type="button"
-                    onClick={() => onNavigate({ page: 'package-detail', slug: pkg.slug })}
-                    className="relative w-[108px] sm:w-full min-h-[108px] sm:h-[156px] shrink-0 overflow-hidden text-left cursor-pointer"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSelectedTourCategory(cat.slug)}
+                    className={`px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'bg-[#0066CC] border-[#0066CC] text-white shadow-xs'
+                        : 'bg-white border-sky-100 text-[#0B2D48] hover:border-[#0066CC]/45 hover:text-[#0066CC]'
+                    }`}
                   >
-                    <ResilientImage
-                      src={pkg.imageUrl}
-                      alt={pkg.title[lang]}
-                      fallbackTheme={pkg.imageFallbackTheme}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B2D48]/70 via-transparent to-transparent" />
-                    <span className="hidden sm:inline-block absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#FACC15] text-[#0B2D48] text-[10px] font-extrabold shadow-xs">
-                      {catLabel}
-                    </span>
-                    <div className="absolute bottom-1.5 sm:bottom-2 left-2 sm:left-3 right-2 sm:right-3 flex flex-col sm:flex-row sm:items-center justify-between text-white text-[10px] sm:text-[11px] font-bold leading-tight">
-                      <span className="truncate">{dest?.name ?? 'Papua Barat Daya'}</span>
-                      <span className="text-sky-100 sm:text-white shrink-0">
-                        {pkg.durationDays}H{pkg.durationNights}M
-                      </span>
-                    </div>
+                    {cat.name} ({cat.count})
                   </button>
+                );
+              })}
+            </div>
 
-                  <div className="p-2.5 sm:p-3.5 flex-1 min-w-0 flex flex-col">
-                    <div className="text-[10.5px] text-slate-500 flex items-center gap-1.5 mb-0.5">
-                      <span className="sm:hidden font-bold text-[#0066CC] truncate">
-                        {catLabel}
-                      </span>
-                      <span className="sm:hidden" aria-hidden="true">·</span>
-                      <span className="whitespace-nowrap tabular-nums">
-                        {remaining} {t.featured.seatsLeft}
-                      </span>
-                    </div>
+            {filteredTours.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-sky-100 p-6 text-center text-xs sm:text-sm text-slate-600">
+                {lang === 'id'
+                  ? 'Belum ada paket untuk kategori ini saat ini.'
+                  : 'No packages are currently listed in this category.'}
+              </div>
+            ) : (
+              <div
+                data-trips-grid
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5"
+              >
+                {filteredTours.map((pkg) => {
+                  const dest = destinations.find((d) => d.id === pkg.destinationId);
+                  const nextSchedule = pkg.schedules[0];
+                  const remaining = nextSchedule ? getRemainingQuota(nextSchedule) : 0;
+                  const netPrice = pkg.pricePerPax - pkg.discountPerPax;
+                  const catLabel = getCategoryLabel(categories, pkg.tripType, lang);
 
-                    <h3 className="text-[12.5px] sm:text-[14.5px] font-extrabold text-[#0B2D48] leading-snug line-clamp-2">
+                  return (
+                    <article
+                      key={pkg.id}
+                      data-trip-card
+                      className="bg-white rounded-xl sm:rounded-2xl overflow-hidden border border-sky-100/90 shadow-xs hover:shadow-md transition-all flex flex-row sm:flex-col group"
+                    >
                       <button
                         type="button"
                         onClick={() => onNavigate({ page: 'package-detail', slug: pkg.slug })}
-                        className="text-left hover:text-[#0066CC] transition-colors cursor-pointer"
+                        className="relative w-[108px] sm:w-full min-h-[108px] sm:h-[156px] shrink-0 overflow-hidden text-left cursor-pointer"
                       >
-                        {pkg.title[lang]}
-                      </button>
-                    </h3>
-
-                    <p className="hidden sm:block mt-1 text-xs text-slate-600 line-clamp-2">
-                      {pkg.summary[lang]}
-                    </p>
-
-                    <div className="mt-auto pt-2 border-t border-slate-100 flex items-end justify-between gap-2">
-                      <div className="min-w-0 tabular-nums leading-tight">
-                        {pkg.discountPerPax > 0 && (
-                          <span className="hidden sm:block text-[10.5px] text-slate-400 line-through leading-none mb-0.5">
-                            {formatDualPrice(pkg.pricePerPax, lang, settings.usdExchangeRate || DEFAULT_USD_RATE).primary}
-                          </span>
-                        )}
-                        <div className="flex flex-wrap items-baseline gap-x-1">
-                          <span className="text-[13.5px] sm:text-base font-extrabold text-[#0066CC] whitespace-nowrap">
-                            {formatDualPrice(netPrice, lang, settings.usdExchangeRate || DEFAULT_USD_RATE, pkg.priceUsdOverride).primary}
-                          </span>
-                          <span className="text-[10px] sm:text-[11px] text-slate-500 whitespace-nowrap">
-                            {t.featured.perPax}
+                        <ResilientImage
+                          src={pkg.imageUrl}
+                          alt={pkg.title[lang]}
+                          fallbackTheme={pkg.imageFallbackTheme}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#0B2D48]/70 via-transparent to-transparent" />
+                        <span className="hidden sm:inline-block absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#FACC15] text-[#0B2D48] text-[10px] font-extrabold shadow-xs">
+                          {catLabel}
+                        </span>
+                        <div className="absolute bottom-1.5 sm:bottom-2 left-2 sm:left-3 right-2 sm:right-3 flex flex-col sm:flex-row sm:items-center justify-between text-white text-[10px] sm:text-[11px] font-bold leading-tight">
+                          <span className="truncate">{dest?.name ?? 'Papua Barat Daya'}</span>
+                          <span className="text-sky-100 sm:text-white shrink-0">
+                            {pkg.durationDays}H{pkg.durationNights}M
                           </span>
                         </div>
-                        <span className="block text-[10px] sm:text-[11px] font-semibold text-slate-500 whitespace-nowrap">
-                          ≈ {formatDualPrice(netPrice, lang, settings.usdExchangeRate || DEFAULT_USD_RATE, pkg.priceUsdOverride).secondary} {lang === 'id' ? 'USD' : 'IDR'}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate({ page: 'package-detail', slug: pkg.slug })}
-                        className="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#0B3B73] hover:bg-[#0066CC] text-white text-[10.5px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        {t.featured.viewDetails}
                       </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+
+                      <div className="p-2.5 sm:p-3.5 flex-1 min-w-0 flex flex-col">
+                        <div className="text-[10.5px] text-slate-500 flex items-center gap-1.5 mb-0.5">
+                          <span className="sm:hidden font-bold text-[#0066CC] truncate">
+                            {catLabel}
+                          </span>
+                          <span className="sm:hidden" aria-hidden="true">·</span>
+                          <span className="whitespace-nowrap tabular-nums">
+                            {remaining} {t.featured.seatsLeft}
+                          </span>
+                        </div>
+
+                        <h3 className="text-[12.5px] sm:text-[14.5px] font-extrabold text-[#0B2D48] leading-snug line-clamp-2">
+                          <button
+                            type="button"
+                            onClick={() => onNavigate({ page: 'package-detail', slug: pkg.slug })}
+                            className="text-left hover:text-[#0066CC] transition-colors cursor-pointer"
+                          >
+                            {pkg.title[lang]}
+                          </button>
+                        </h3>
+
+                        <p className="hidden sm:block mt-1 text-xs text-slate-600 line-clamp-2">
+                          {pkg.summary[lang]}
+                        </p>
+
+                        <div className="mt-auto pt-2 border-t border-slate-100 flex items-end justify-between gap-2">
+                          <div className="min-w-0 tabular-nums leading-tight">
+                            {pkg.discountPerPax > 0 && (
+                              <span className="hidden sm:block text-[10.5px] text-slate-400 line-through leading-none mb-0.5">
+                                {formatDualPrice(pkg.pricePerPax, lang, settings.usdExchangeRate || DEFAULT_USD_RATE).primary}
+                              </span>
+                            )}
+                            <div className="flex flex-wrap items-baseline gap-x-1">
+                              <span className="text-[13.5px] sm:text-base font-extrabold text-[#0066CC] whitespace-nowrap">
+                                {formatDualPrice(netPrice, lang, settings.usdExchangeRate || DEFAULT_USD_RATE, pkg.priceUsdOverride).primary}
+                              </span>
+                              <span className="text-[10px] sm:text-[11px] text-slate-500 whitespace-nowrap">
+                                {t.featured.perPax}
+                              </span>
+                            </div>
+                            <span className="block text-[10px] sm:text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                              ≈ {formatDualPrice(netPrice, lang, settings.usdExchangeRate || DEFAULT_USD_RATE, pkg.priceUsdOverride).secondary} {lang === 'id' ? 'USD' : 'IDR'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onNavigate({ page: 'package-detail', slug: pkg.slug })}
+                            className="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#0B3B73] hover:bg-[#0066CC] text-white text-[10.5px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            {t.featured.viewDetails}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </section>
