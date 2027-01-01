@@ -60,7 +60,7 @@ import { OperatorDashboard } from './components/OperatorDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
 import { MobileBottomTabBar } from './components/MobileBottomTabBar';
 import { FloatingPillDock } from './components/FloatingPillDock';
-import { OfflineIndicator } from './components/PWAComponents';
+import { OfflineIndicator, PWAInstallAutoPopup } from './components/PWAComponents';
 import { scrollToTopImmediate, useLenisSmoothScroll } from './hooks/useSmoothScroll';
 
 const SESSION_KEY = 'travelerspapua_session_v2';
@@ -1258,16 +1258,12 @@ export default function App() {
       />
 
       <FloatingPillDock
-        route={route}
         lang={lang}
-        user={currentUser}
         settings={store.settings}
         hasStickyBookingBar={
           route.page === 'package-detail' ||
           route.page === 'destination-detail'
         }
-        onNavigate={navigate}
-        onOpenAuth={() => setAuthOpen(true)}
       />
 
       <MobileBottomTabBar
@@ -1277,6 +1273,8 @@ export default function App() {
         onNavigate={navigate}
         onOpenAuth={() => setAuthOpen(true)}
       />
+
+      <PWAInstallAutoPopup lang={lang} delayMs={10000} durationMs={3000} />
 
       <OfflineIndicator lang={lang} />
 

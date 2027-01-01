@@ -6,6 +6,7 @@ import { ASSETS } from '../data/seedData';
 import { buildWhatsAppUrl } from '../utils/booking';
 import { splitBrandName } from '../utils/cms';
 import { BrandLogoMark } from './Icons';
+import { PWAInstallButton } from './PWAComponents';
 
 interface FooterProps {
   lang: Language;
@@ -179,11 +180,12 @@ export function Footer({ lang, settings, onNavigate }: FooterProps) {
             </span>
           </div>
 
-          {/* Row 3: Minimal copyright */}
-          <div className="pt-2.5 border-t border-white/8 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[11px] text-sky-200/60">
+          {/* Row 3: Minimal copyright + small yellow Install App button */}
+          <div className="pt-2.5 border-t border-white/8 flex flex-wrap items-center gap-x-4 gap-y-2 pr-24 text-[11px] text-sky-200/60">
             <p>
               &copy; {new Date().getFullYear()} {settings.platformName}. {t.footer.rights}
             </p>
+            <PWAInstallButton lang={lang} compact />
           </div>
         </div>
       </div>
