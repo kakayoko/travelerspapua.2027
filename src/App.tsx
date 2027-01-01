@@ -66,9 +66,9 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { MobileBottomTabBar } from './components/MobileBottomTabBar';
 import { FloatingPillDock } from './components/FloatingPillDock';
 import { OfflineIndicator, PWAInstallAutoPopup } from './components/PWAComponents';
-import { UnderwaterParallaxBg } from './components/UnderwaterParallaxBg';
 import { scrollToTopImmediate, useLenisSmoothScroll } from './hooks/useSmoothScroll';
 import { usePWAUpdateCheck } from './hooks/usePWA';
+import { PreLoader } from './components/PreLoader';
 
 const SESSION_KEY = 'travelerspapua_session_v2';
 
@@ -1342,9 +1342,8 @@ export default function App() {
   };
 
   return (
-    <div className="relative isolate min-h-screen flex flex-col text-[#0B2D48]">
-      <UnderwaterParallaxBg />
-
+    <div className="relative isolate min-h-screen flex flex-col text-[#0B2D48] bg-white">
+      <PreLoader />
       <Header
         route={route}
         lang={lang}
@@ -1355,11 +1354,11 @@ export default function App() {
         onOpenAuth={() => setAuthOpen(true)}
       />
 
-      <main className="flex-1">
+      <main className="flex-1 bg-white">
         {route.page === 'home' ? (
           renderPage()
         ) : (
-          <div className="bg-[#F5FAFF]/92 backdrop-blur-[2px] min-h-[calc(100vh-140px)]">
+          <div className="bg-white min-h-[calc(100vh-140px)]">
             {renderPage()}
           </div>
         )}

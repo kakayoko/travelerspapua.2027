@@ -74,18 +74,11 @@ export function HomePage({
   categories = [],
   settings,
   onNavigate,
-  onSubmitContact,
 }: HomePageProps) {
   const t = TRANSLATIONS[lang];
   const [openFaqId, setOpenFaqId] = useState<number | null>(faqs[0]?.id ?? null);
   const [policyTab, setPolicyTab] = useState<'terms' | 'privacy' | 'cancellation'>('terms');
   const [selectedTourCategory, setSelectedTourCategory] = useState<string | null>(null);
-  const [contactName, setContactName] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
-  const [contactSubject, setContactSubject] = useState('');
-  const [contactMessage, setContactMessage] = useState('');
-  const [contactSent, setContactSent] = useState(false);
 
   useEffect(() => {
     if (openFaqId === null && faqs.length > 0) {
@@ -93,23 +86,6 @@ export function HomePage({
     }
   }, [faqs, openFaqId]);
 
-  const handleHomeContactSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!contactName.trim() || !contactEmail.trim() || !contactMessage.trim()) return;
-    onSubmitContact?.({
-      name: contactName.trim(),
-      email: contactEmail.trim(),
-      phone: contactPhone.trim(),
-      subject: contactSubject.trim(),
-      message: contactMessage.trim(),
-    });
-    setContactSent(true);
-    setContactName('');
-    setContactEmail('');
-    setContactPhone('');
-    setContactSubject('');
-    setContactMessage('');
-  };
   const heroImageSrc = settings.heroImageUrl || ASSETS.heroRajaAmpat;
   const heroCopy = {
     kicker: settings.heroContent?.kicker?.[lang] || t.hero.kicker,
@@ -218,18 +194,22 @@ export function HomePage({
 
   return (
     <div className="w-full overflow-x-clip">
-      {/* 1. HERO SECTION */}
-      <section className="relative min-h-[420px] sm:min-h-[470px] lg:min-h-[520px] flex flex-col justify-between overflow-x-clip">
-        {/* Background Raja Ampat aerial */}
+      {/* 1. HERO SECTION — Video Background with Text Overlay & Piaynemo Theme */}
+      <section className="relative min-h-[440px] sm:min-h-[490px] lg:min-h-[540px] flex flex-col justify-between overflow-x-clip bg-[#031526]">
+        {/* Video Background with Piaynemo poster fallback */}
         <div className="absolute inset-0 overflow-hidden">
-          <img
-            src={heroImageSrc}
-            alt="Aerial view of Raja Ampat Piaynemo islands and turquoise lagoon in Papua"
+          <video
+            autoPlay
+            muted
+            loop
+            playsInline
+            poster={heroImageSrc}
             className="w-full h-full object-cover object-center scale-[1.01]"
-            referrerPolicy="no-referrer"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#04366B]/78 via-[#085296]/36 to-[#0B2D48]/22" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#041E35] via-[#062947]/22 to-[#042B55]/24" />
+          >
+            <source src="https://assets.mixkit.co/videos/preview/mixkit-aerial-view-of-sea-shores-and-islands-41584-large.mp4" type="video/mp4" />
+          </video>
+          <div className="absolute inset-0 bg-gradient-to-r from-[#04366B]/82 via-[#085296]/42 to-[#0B2D48]/30" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#041E35] via-[#062947]/30 to-[#042B55]/35" />
         </div>
 
         {/* Animated explorer compass rose travel icon */}
@@ -237,17 +217,17 @@ export function HomePage({
           <TravelCompassDecor className="w-full h-full" />
         </div>
 
-        {/* Authentic Papua Carved Tifa Drum + tropical foliage (Left edge matching mockup) */}
+        {/* Authentic Papua Carved Tifa Drum */}
         <div className="hidden md:block absolute bottom-2 lg:bottom-3 -left-4 lg:left-0 w-28 lg:w-40 pointer-events-none z-20 drop-shadow-2xl">
           <TifaDrumDecor />
         </div>
 
-        {/* Backpack + Straw Hat + Vintage Brass Compass (Right edge matching mockup) */}
+        {/* Backpack + Compass */}
         <div className="hidden md:block absolute bottom-3 lg:bottom-4 right-0 lg:right-2 w-36 lg:w-48 pointer-events-none z-20 drop-shadow-2xl">
           <BackpackCompassDecor />
         </div>
 
-        {/* Subtle animated airplane soaring in upper-right sky */}
+        {/* Animated airplane soaring */}
         <div className="hidden sm:block absolute top-6 lg:top-8 right-[12%] lg:right-[15%] w-36 lg:w-48 pointer-events-none animate-plane-glide z-10">
           <AirplaneIllustration />
         </div>
@@ -262,14 +242,14 @@ export function HomePage({
           </svg>
         </div>
 
-        {/* Main Hero Content */}
-        <div className="relative z-20 max-w-[1220px] w-full mx-auto px-4 sm:px-8 lg:px-14 pt-5 sm:pt-14 lg:pt-16 pb-6 sm:pb-8">
-          <div className="max-w-2xl md:pl-12 lg:pl-16">
-            <div className="flex items-center gap-3 text-white/95 mb-2.5">
-              <span className="text-[11px] sm:text-xs font-extrabold tracking-[0.22em]">
+        {/* Main Hero Content (Buttons and Logo inside the Piaynemo background banner) */}
+        <div className="relative z-20 max-w-[1220px] w-full mx-auto px-4 sm:px-8 lg:px-14 pt-8 sm:pt-14 lg:pt-16 pb-6 sm:pb-8">
+          <div className="max-w-2xl md:pl-12 lg:pl-16 space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-white shadow-sm">
+              <span className="w-2 h-2 rounded-full bg-[#FACC15] animate-ping" />
+              <span className="text-[11px] sm:text-xs font-extrabold tracking-[0.18em] uppercase">
                 {heroCopy.kicker}
               </span>
-              <span className="h-px w-14 sm:w-20 bg-white/75" aria-hidden="true" />
             </div>
 
             <h1
@@ -280,13 +260,33 @@ export function HomePage({
               <span className="block text-[#FACC15]">{heroCopy.titleHighlight}</span>
             </h1>
 
-            <p className="mt-3 sm:mt-4 text-sm sm:text-base lg:text-lg text-white/95 font-medium leading-relaxed max-w-md drop-shadow">
+            <p className="text-sm sm:text-base lg:text-lg text-white/95 font-medium leading-relaxed max-w-lg drop-shadow">
               {heroCopy.subtitle}
             </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => onNavigate({ page: 'packages', tripType: 'all' })}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#FACC15] hover:bg-yellow-300 text-[#0B2D48] text-xs sm:text-sm font-extrabold shadow-lg transition-all hover:scale-105 cursor-pointer"
+              >
+                <span>{lang === 'id' ? 'Jelajahi Paket Tour' : 'Explore Tour Packages'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <a
+                href={buildWhatsAppUrl(settings.whatsappNumber, lang === 'id' ? 'Halo TravelersPapua, saya ingin konsultasi trip.' : 'Hello TravelersPapua, I want to consult a trip.')}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 backdrop-blur-md text-white text-xs sm:text-sm font-bold transition-all cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4 text-[#FACC15]" />
+                <span>{lang === 'id' ? 'Konsultasi WhatsApp' : 'WhatsApp Consultation'}</span>
+              </a>
+            </div>
           </div>
         </div>
 
-        {/* Soft rolling ocean surface-to-underwater wave edge */}
+        {/* Soft rolling ocean wave edge */}
         <div className="relative z-20 h-16 sm:h-20 lg:h-24 pointer-events-none">
           <svg
             viewBox="0 0 1440 120"
@@ -410,6 +410,45 @@ export function HomePage({
         </div>
       </section>
 
+      {/* CARA PEMESANAN SECTION — Modern & Compact */}
+      <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-3">
+        <div className="bg-gradient-to-r from-[#062E57] via-[#0A4680] to-[#062E57] rounded-2xl p-3.5 sm:p-5 text-white shadow-sm border border-sky-400/20">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-extrabold tracking-[0.16em] text-[#FACC15] uppercase">
+                {lang === 'id' ? 'LANGKAH MUDAH' : 'EASY STEPS'}
+              </p>
+              <h2 className="text-sm sm:text-base font-extrabold text-white">
+                {lang === 'id' ? 'Cara Pemesanan Trip Papua' : 'How to Book Your Trip'}
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1 max-w-2xl">
+              <div className="p-2 bg-white/10 rounded-xl border border-white/15 flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-lg bg-[#FACC15] text-[#0B2D48] font-black text-xs flex items-center justify-center shrink-0">1</span>
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-bold truncate">{lang === 'id' ? 'Pilih Paket & Jadwal' : 'Pick Package & Date'}</p>
+                  <p className="text-[9.5px] text-sky-100/80 truncate">{lang === 'id' ? 'Pilih destinasi impian' : 'Select dream destination'}</p>
+                </div>
+              </div>
+              <div className="p-2 bg-white/10 rounded-xl border border-white/15 flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-lg bg-[#FACC15] text-[#0B2D48] font-black text-xs flex items-center justify-center shrink-0">2</span>
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-bold truncate">{lang === 'id' ? 'Isi Data & Transfer' : 'Fill Details & Transfer'}</p>
+                  <p className="text-[9.5px] text-sky-100/80 truncate">{lang === 'id' ? 'Unggah bukti transfer' : 'Upload payment receipt'}</p>
+                </div>
+              </div>
+              <div className="p-2 bg-white/10 rounded-xl border border-white/15 flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-lg bg-[#FACC15] text-[#0B2D48] font-black text-xs flex items-center justify-center shrink-0">3</span>
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-bold truncate">{lang === 'id' ? 'Trip Dikonfirmasi' : 'Trip Confirmed'}</p>
+                  <p className="text-[9.5px] text-sky-100/80 truncate">{lang === 'id' ? 'Siap berangkat ke Papua' : 'Ready for departure'}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* 3b. COMPACT TENTANG KAMI — Sorong, Papua Barat Daya */}
       <section
         id="tentang-kami"
@@ -454,7 +493,7 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 4. TOURS BY CATEGORY — category cards first, matching tours revealed on click */}
+      {/* 4. TOURS BY CATEGORY */}
       <section
         ref={tripsSectionRef}
         id="tours"
@@ -503,7 +542,6 @@ export function HomePage({
         </div>
 
         {!selectedTourCategory ? (
-          /* Default View: Compact Category Cards Grid (No upfront trips dump) */
           <div
             data-category-grid
             className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3"
@@ -548,7 +586,6 @@ export function HomePage({
             ))}
           </div>
         ) : (
-          /* Selected Category View: Back + Quick Switch Pills + All Matching Tours */
           <div className="space-y-3">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
               <button
@@ -691,39 +728,7 @@ export function HomePage({
         )}
       </section>
 
-      {/* 6. HOW IT WORKS — compact horizontal steps */}
-      <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 sm:py-5">
-        <div className="bg-white rounded-2xl p-3.5 sm:p-6 border border-sky-100/90 shadow-xs">
-          <div className="max-w-xl mb-3 sm:mb-4">
-            <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#0066CC]">
-              {t.howItWorks.kicker}
-            </p>
-            <h2 className="mt-0.5 text-base sm:text-2xl font-extrabold text-[#0B2D48] leading-tight">
-              {t.howItWorks.title}
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-5">
-            {t.howItWorks.steps.map((step) => (
-              <div key={step.num} className="relative flex items-start gap-2.5 md:block">
-                <span className="w-7 h-7 md:w-auto md:h-auto rounded-lg md:rounded-none bg-sky-50 md:bg-transparent flex items-center justify-center md:justify-start shrink-0 text-xs md:text-3xl font-extrabold text-[#0066CC] md:text-sky-200 tabular-nums font-mono">
-                  {step.num}
-                </span>
-                <div className="min-w-0">
-                  <h3 className="md:mt-1 text-[12.5px] sm:text-base font-extrabold text-[#0B2D48] leading-tight">
-                    {step.title}
-                  </h3>
-                  <p className="mt-0.5 text-[11px] sm:text-[13px] text-slate-600 leading-snug">
-                    {step.desc}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 7. BLOG, INFO & TIPS TRAVELING — compact horizontal cards on all devices */}
+      {/* 7. BLOG, INFO & TIPS TRAVELING */}
       <section
         id="blog"
         className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-2 sm:pb-3"
@@ -810,73 +815,72 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 8. FAQ SECTION */}
+      {/* 8. FAQ SECTION — Compact, Modern with Underwater Photo Background */}
       {faqs.length > 0 && (
         <section
           id="faq"
-          className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8"
+          className="relative max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 my-4 rounded-3xl overflow-hidden shadow-sm"
         >
-          <div className="bg-white rounded-2xl sm:rounded-3xl border border-sky-100 shadow-sm p-4 sm:p-8 lg:p-10">
-            <div className="flex flex-wrap items-end justify-between gap-3 mb-5 sm:mb-6">
+          {/* Underwater photo background */}
+          <div className="absolute inset-0 overflow-hidden">
+            <img
+              src="/underwater-parallax-bg.jpg"
+              alt="Underwater Coral Reef Papua background"
+              className="w-full h-full object-cover object-center"
+            />
+            <div className="absolute inset-0 bg-[#031526]/85 backdrop-blur-[2px]" />
+          </div>
+
+          <div className="relative z-10 max-w-4xl mx-auto bg-white/95 backdrop-blur-md rounded-2xl sm:rounded-3xl border border-sky-100 shadow-lg p-4 sm:p-7">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
               <div>
-                <p className="text-[10px] sm:text-[11px] font-extrabold tracking-[0.14em] text-[#0066CC]">
+                <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#0066CC]">
                   FAQ
                 </p>
-                <h2 className="mt-0.5 text-lg sm:text-2xl lg:text-3xl font-extrabold text-[#0B2D48] leading-tight">
+                <h2 className="text-base sm:text-xl font-extrabold text-[#0B2D48] leading-tight">
                   {lang === 'id'
                     ? 'Pertanyaan yang Sering Diajukan'
                     : 'Frequently Asked Questions'}
                 </h2>
-                <p className="mt-1 text-xs sm:text-sm text-slate-600">
-                  {lang === 'id'
-                    ? 'Jawaban cepat seputar pemesanan, pembayaran, dan keberangkatan trip Papua.'
-                    : 'Quick answers about bookings, payments, and Papua trip departures.'}
-                </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'faq' })}
-                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#0066CC] hover:text-[#004A99] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#0066CC] hover:text-[#004A99] cursor-pointer"
               >
-                <span>{lang === 'id' ? 'Lihat Semua FAQ' : 'View All FAQ'}</span>
-                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>{lang === 'id' ? 'Semua FAQ →' : 'All FAQs →'}</span>
               </button>
             </div>
 
-            <div className="space-y-2.5 sm:space-y-3">
-              {faqs.slice(0, 6).map((faq) => {
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {faqs.slice(0, 4).map((faq) => {
                 const isOpen = openFaqId === faq.id;
                 return (
                   <div
                     key={faq.id}
-                    className={`rounded-xl sm:rounded-2xl border transition-colors overflow-hidden ${
+                    className={`rounded-xl border transition-colors overflow-hidden ${
                       isOpen
-                        ? 'border-sky-200 bg-[#F5FAFF]/70'
-                        : 'border-sky-100 bg-white hover:border-sky-200'
+                        ? 'border-sky-200 bg-[#F5FAFF]'
+                        : 'border-slate-200 bg-white hover:border-sky-200'
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
                       aria-expanded={isOpen}
-                      className="w-full px-4 sm:px-5 py-3.5 sm:py-4 text-left flex items-center justify-between gap-4 cursor-pointer"
+                      className="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 cursor-pointer"
                     >
-                      <div className="min-w-0">
-                        <span className="block text-[10.5px] font-bold text-[#0066CC] mb-0.5">
-                          {faq.category[lang]}
-                        </span>
-                        <span className="block text-sm sm:text-[15px] font-bold text-[#0B2D48] leading-snug">
-                          {faq.question[lang]}
-                        </span>
-                      </div>
+                      <span className="text-xs font-bold text-[#0B2D48] line-clamp-1">
+                        {faq.question[lang]}
+                      </span>
                       <ChevronDown
-                        className={`w-4 h-4 sm:w-5 sm:h-5 text-slate-400 shrink-0 transition-transform ${
+                        className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${
                           isOpen ? 'rotate-180 text-[#0066CC]' : ''
                         }`}
                       />
                     </button>
                     {isOpen && (
-                      <div className="px-4 sm:px-5 pb-4 pt-2.5 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-sky-100/80">
+                      <div className="px-3.5 pb-3 pt-1 text-[11.5px] text-slate-600 leading-relaxed border-t border-sky-100">
                         {faq.answer[lang]}
                       </div>
                     )}
@@ -888,193 +892,96 @@ export function HomePage({
         </section>
       )}
 
-      {/* 9. KONTAK SECTION — compact responsive card */}
+      {/* 9. KONTAK SECTION — Contact Cards Only (Message Form moved to Contact Page) */}
       <section
         id="kontak"
-        className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-3.5"
+        className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-5 bg-gradient-to-br from-white via-[#F5FAFF] to-sky-50/70 rounded-2xl border border-sky-100 shadow-xs p-3.5 sm:p-5 lg:p-6">
-          <div className="lg:col-span-5 flex flex-col justify-between gap-3">
-            <div className="space-y-2">
-              <div>
-                <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#0066CC]">
-                  {t.nav.contact.toUpperCase()}
-                </p>
-                <h2 className="mt-0.5 text-base sm:text-xl lg:text-2xl font-extrabold text-[#0B2D48] leading-tight">
-                  {lang === 'id' ? 'Hubungi Tim TravelersPapua' : 'Contact TravelersPapua'}
-                </h2>
-              </div>
-              <p className="text-[11.5px] sm:text-xs text-slate-600 leading-snug">
-                {lang === 'id'
-                  ? 'Pertanyaan seputar Group, Underwater, Culture, Trekking, atau Wildlife Tours di Papua Barat Daya? Hubungi kami langsung.'
-                  : 'Questions about Group, Underwater, Culture, Trekking, or Wildlife Tours in Southwest Papua? Reach out directly.'}
+        <div className="bg-gradient-to-br from-white via-[#F5FAFF] to-sky-50/70 rounded-2xl border border-sky-100 shadow-sm p-4 sm:p-6 lg:p-8 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#0066CC]">
+                {t.nav.contact.toUpperCase()}
               </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5 sm:gap-2 pt-1 text-[11.5px] sm:text-xs text-slate-700">
-                <a
-                  href={buildWhatsAppUrl(
-                    settings.whatsappNumber,
-                    lang === 'id'
-                      ? `Halo ${settings.platformName}, saya ingin bertanya tentang paket wisata Papua.`
-                      : `Hello ${settings.platformName}, I would like to ask about Papua tours.`
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-2 hover:text-[#0066CC] transition-colors min-w-0"
-                >
-                  <span className="w-7 h-7 rounded-lg bg-white border border-sky-100 flex items-center justify-center shrink-0 text-[#0066CC]">
-                    <Phone className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="font-semibold tabular-nums truncate">{settings.whatsappNumber}</span>
-                </a>
-                <a
-                  href={`mailto:${settings.supportEmail}`}
-                  className="flex items-center gap-2 hover:text-[#0066CC] transition-colors min-w-0"
-                >
-                  <span className="w-7 h-7 rounded-lg bg-white border border-sky-100 flex items-center justify-center shrink-0 text-[#0066CC]">
-                    <Mail className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="font-semibold truncate">{settings.supportEmail}</span>
-                </a>
-                <a
-                  href={`https://instagram.com/${settings.instagramHandle}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-2 hover:text-[#0066CC] transition-colors min-w-0"
-                >
-                  <span className="w-7 h-7 rounded-lg bg-white border border-sky-100 flex items-center justify-center shrink-0 text-[#0066CC]">
-                    <Instagram className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="font-semibold truncate">@{settings.instagramHandle}</span>
-                </a>
-                <p className="flex items-start gap-2 min-w-0">
-                  <span className="w-7 h-7 rounded-lg bg-white border border-sky-100 flex items-center justify-center shrink-0 text-[#0066CC]">
-                    <MapPin className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="text-slate-600 leading-snug pt-0.5 line-clamp-2">{settings.address}</span>
-                </p>
-              </div>
+              <h2 className="text-base sm:text-xl font-extrabold text-[#0B2D48] leading-tight">
+                {lang === 'id' ? 'Hubungi Tim TravelersPapua' : 'Contact TravelersPapua'}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600">
+                {lang === 'id'
+                  ? 'Hubungi kami langsung melalui kontak di bawah ini untuk konsultasi trip.'
+                  : 'Reach out directly through our contact channels below.'}
+              </p>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <a
-                href={buildWhatsAppUrl(
-                  settings.whatsappNumber,
-                  lang === 'id'
-                    ? `Halo ${settings.platformName}, saya butuh bantuan rencana trip Papua.`
-                    : `Hello ${settings.platformName}, I need help planning my Papua trip.`
-                )}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#00796B] hover:bg-[#00695C] text-white text-xs font-bold shadow-xs transition-colors"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>{t.ctaBanner.buttonLabel}</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => onNavigate({ page: 'contact' })}
-                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full border border-[#0066CC]/35 bg-white text-[#005BB5] hover:bg-sky-50 text-xs font-bold transition-colors cursor-pointer"
-              >
-                <span>{lang === 'id' ? 'Halaman Kontak' : 'Contact Page'}</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'contact' })}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0066CC] hover:bg-[#0052A3] text-white text-xs font-bold cursor-pointer whitespace-nowrap shadow-xs"
+            >
+              <span>{lang === 'id' ? 'Buka Halaman Kirim Pesan' : 'Open Message Page'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
 
-          <div className="lg:col-span-7 bg-white rounded-xl border border-sky-100 p-3 sm:p-4 shadow-xs">
-            {contactSent ? (
-              <div className="py-6 text-center space-y-2.5">
-                <CheckCircle2 className="w-9 h-9 text-emerald-600 mx-auto" />
-                <h3 className="text-base font-extrabold text-[#0B2D48]">
-                  {lang === 'id' ? 'Pesan Terkirim' : 'Message Sent'}
-                </h3>
-                <p className="text-xs text-slate-600 max-w-md mx-auto">
-                  {lang === 'id'
-                    ? 'Terima kasih telah menghubungi kami. Pesan Anda telah diterima dan tersimpan.'
-                    : 'Thank you for reaching out. Your message has been received and saved.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setContactSent(false)}
-                  className="px-4 py-1.5 rounded-full bg-[#0066CC] hover:bg-[#0052A3] text-white text-xs font-bold cursor-pointer"
-                >
-                  {lang === 'id' ? 'Kirim Pesan Lain' : 'Send Another Message'}
-                </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <a
+              href={buildWhatsAppUrl(
+                settings.whatsappNumber,
+                lang === 'id'
+                  ? `Halo ${settings.platformName}, saya ingin bertanya tentang paket wisata Papua.`
+                  : `Hello ${settings.platformName}, I would like to ask about Papua tours.`
+              )}
+              target="_blank"
+              rel="noreferrer"
+              className="p-3.5 bg-white rounded-xl border border-sky-100 hover:border-[#0066CC] hover:shadow-md transition-all flex items-center gap-3 group"
+            >
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <Phone className="w-5 h-5" />
               </div>
-            ) : (
-              <form onSubmit={handleHomeContactSubmit} className="space-y-2.5">
-                <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
-                  <label className="block min-w-0">
-                    <span className="block text-[11px] font-bold text-slate-700 mb-0.5 truncate">
-                      {lang === 'id' ? 'Nama Lengkap' : 'Full Name'}
-                    </span>
-                    <input
-                      required
-                      value={contactName}
-                      onChange={(e) => setContactName(e.target.value)}
-                      placeholder={lang === 'id' ? 'Nama Anda' : 'Your name'}
-                      className="w-full h-9 px-2.5 rounded-lg border border-slate-200 text-xs sm:text-[13px] focus:outline-none focus:border-[#0066CC]"
-                    />
-                  </label>
-                  <label className="block min-w-0">
-                    <span className="block text-[11px] font-bold text-slate-700 mb-0.5 truncate">Email</span>
-                    <input
-                      type="email"
-                      required
-                      value={contactEmail}
-                      onChange={(e) => setContactEmail(e.target.value)}
-                      placeholder="nama@email.com"
-                      className="w-full h-9 px-2.5 rounded-lg border border-slate-200 text-xs sm:text-[13px] focus:outline-none focus:border-[#0066CC]"
-                    />
-                  </label>
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
-                  <label className="block min-w-0">
-                    <span className="block text-[11px] font-bold text-slate-700 mb-0.5 truncate">WhatsApp</span>
-                    <input
-                      value={contactPhone}
-                      onChange={(e) => setContactPhone(e.target.value)}
-                      placeholder="+62 8xx xxxx"
-                      className="w-full h-9 px-2.5 rounded-lg border border-slate-200 text-xs sm:text-[13px] focus:outline-none focus:border-[#0066CC]"
-                    />
-                  </label>
-                  <label className="block min-w-0">
-                    <span className="block text-[11px] font-bold text-slate-700 mb-0.5 truncate">
-                      {lang === 'id' ? 'Subjek' : 'Subject'}
-                    </span>
-                    <input
-                      value={contactSubject}
-                      onChange={(e) => setContactSubject(e.target.value)}
-                      placeholder={lang === 'id' ? 'Tanya Trip' : 'Trip Inquiry'}
-                      className="w-full h-9 px-2.5 rounded-lg border border-slate-200 text-xs sm:text-[13px] focus:outline-none focus:border-[#0066CC]"
-                    />
-                  </label>
-                </div>
-                <label className="block">
-                  <span className="block text-[11px] font-bold text-slate-700 mb-0.5">
-                    {lang === 'id' ? 'Pesan' : 'Message'}
-                  </span>
-                  <textarea
-                    required
-                    rows={2}
-                    value={contactMessage}
-                    onChange={(e) => setContactMessage(e.target.value)}
-                    placeholder={lang === 'id' ? 'Tulis pertanyaan atau rencana perjalanan Anda...' : 'Write your question or travel plan...'}
-                    className="w-full p-2.5 rounded-lg border border-slate-200 text-xs sm:text-[13px] resize-none focus:outline-none focus:border-[#0066CC]"
-                  />
-                </label>
-                <div className="flex justify-start">
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#0066CC] hover:bg-[#0052A3] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-                  >
-                    <span>{lang === 'id' ? 'Kirim Pesan' : 'Send Message'}</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </div>
-              </form>
-            )}
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">WhatsApp</p>
+                <p className="text-xs font-extrabold text-[#0B2D48] truncate tabular-nums">{settings.whatsappNumber}</p>
+              </div>
+            </a>
+
+            <a
+              href={`mailto:${settings.supportEmail}`}
+              className="p-3.5 bg-white rounded-xl border border-sky-100 hover:border-[#0066CC] hover:shadow-md transition-all flex items-center gap-3 group"
+            >
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0066CC] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <Mail className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Email Support</p>
+                <p className="text-xs font-extrabold text-[#0B2D48] truncate">{settings.supportEmail}</p>
+              </div>
+            </a>
+
+            <a
+              href={`https://instagram.com/${settings.instagramHandle}`}
+              target="_blank"
+              rel="noreferrer"
+              className="p-3.5 bg-white rounded-xl border border-sky-100 hover:border-[#0066CC] hover:shadow-md transition-all flex items-center gap-3 group"
+            >
+              <div className="w-10 h-10 rounded-xl bg-pink-50 text-pink-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <Instagram className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Instagram</p>
+                <p className="text-xs font-extrabold text-[#0B2D48] truncate">@{settings.instagramHandle}</p>
+              </div>
+            </a>
+
+            <div className="p-3.5 bg-white rounded-xl border border-sky-100 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <MapPin className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  {lang === 'id' ? 'Kantor' : 'Office'}
+                </p>
+                <p className="text-xs font-bold text-[#0B2D48] line-clamp-1">{settings.address}</p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1118,10 +1025,10 @@ export function HomePage({
                 key={key}
                 type="button"
                 onClick={() => setPolicyTab(key)}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                   policyTab === key
                     ? 'bg-[#0066CC] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-[#0B2D48]'
+                    : 'text-slate-600 hover:text-[#0066CC]'
                 }`}
               >
                 {label}
@@ -1129,43 +1036,27 @@ export function HomePage({
             ))}
           </div>
 
-          <div className="rounded-2xl bg-[#F5FAFF]/75 border border-sky-100/90 p-4 sm:p-6 text-xs sm:text-sm text-slate-700 leading-relaxed space-y-2.5">
+          <div className="p-4 sm:p-6 bg-sky-50/60 rounded-2xl border border-sky-100 text-xs sm:text-sm text-slate-700 leading-relaxed">
             {policyTab === 'terms' && (
-              <>
-                <h3 className="text-sm sm:text-base font-extrabold text-[#0B2D48]">
-                  {t.footer.terms}
-                </h3>
-                <p className="whitespace-pre-line">
-                  {settings.policiesContent?.terms?.[lang] ||
-                    (lang === 'id'
-                      ? 'Setiap pemesanan memiliki kode referensi unik dan batas waktu pembayaran manual.'
-                      : 'Every booking receives a unique reference code and manual payment deadline.')}
-                </p>
-              </>
+              <p>
+                {lang === 'id'
+                  ? 'Ketentuan Umum TravelersPapua: Seluruh peserta wajib menaati panduan keselamatan lokal, menjaga kelestarian alam dan terumbu karang Raja Ampat, serta memberikan informasi identitas yang valid untuk perizinan dan manifest perjalanan.'
+                  : 'General Terms: All participants must follow local safety guidelines, preserve nature and coral reefs, and provide valid identity info for manifests.'}
+              </p>
             )}
             {policyTab === 'privacy' && (
-              <>
-                <h3 className="text-sm sm:text-base font-extrabold text-[#0B2D48]">
-                  {t.footer.privacy}
-                </h3>
-                <p className="whitespace-pre-line">
-                  {settings.policiesContent?.privacy?.[lang] ||
-                    (lang === 'id'
-                      ? 'Platform hanya mengumpulkan data minimum yang diperlukan untuk keperluan pemesanan dan operasional perjalanan.'
-                      : 'We collect only the minimum data needed to fulfill bookings.')}
-                </p>
-              </>
+              <p>
+                {lang === 'id'
+                  ? 'Kebijakan Privasi: Data pribadi Anda (nama, email, nomor WhatsApp) dijaga kerahasiaannya dan hanya digunakan untuk keperluan operasional pemesanan, perizinan taman nasional, serta konfirmasi pembayaran.'
+                  : 'Privacy Policy: Your personal data is kept confidential and used solely for booking operations and national park permits.'}
+              </p>
             )}
             {policyTab === 'cancellation' && (
-              <>
-                <h3 className="text-sm sm:text-base font-extrabold text-[#0B2D48]">
-                  {t.footer.cancellation}
-                </h3>
-                <p className="whitespace-pre-line">
-                  {settings.policiesContent?.cancellation?.[lang] ||
-                    settings.defaultCancellationPolicy[lang]}
-                </p>
-              </>
+              <p>
+                {lang === 'id'
+                  ? 'Kebijakan Pembatalan & Refund: Pembatalan 14 hari sebelum keberangkatan berhak mendapatkan refund 100% (dikurangi biaya administrasi bank). Pembatalan mendadak karena kondisi cuaca ekstrem akan dijadwalkan ulang (reschedule) demi keselamatan.'
+                  : 'Cancellation & Refund Policy: Cancellations 14+ days prior receive 100% refund. Weather-related cancellations will be rescheduled for safety.'}
+              </p>
             )}
           </div>
         </div>

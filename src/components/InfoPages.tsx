@@ -37,6 +37,62 @@ export function AboutPage({
       : 'Hi, we are TravelersPapua — based in Sorong, Southwest Papua, Indonesia.\n\nWe provide trusted local guidance and accompany you in exploring the beauty of Southwest Papua across its cities, islands, and hidden trails. Get inspired by the wide range of tours we offer and we will be happy to arrange your journey.');
   const cards = about?.cards ?? [];
 
+  const [shareCopied, setShareCopied] = useState(false);
+
+  const handleShare = async () => {
+    const shareData = {
+      title: 'TravelersPapua — Tours & Wisata Papua Barat Daya',
+      text: title,
+      url: window.location.href,
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch {
+        // fallback
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2500);
+    } catch {
+      // ignore
+    }
+  };
+
+  const teamMembers = [
+    {
+      name: 'Yance Rumere',
+      role: lang === 'id' ? 'Pemandu Utama & Ahli Lokal' : 'Lead Guide & Local Expert',
+      image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
+      instagram: 'yance_papua',
+      whatsapp: '+628214959955',
+    },
+    {
+      name: 'Maria Ronsumbre',
+      role: lang === 'id' ? 'Direktur Operasional & Logistik' : 'Operations & Logistics Director',
+      image: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80',
+      instagram: 'maria_travelers',
+      whatsapp: '+628214959956',
+    },
+    {
+      name: 'Paulus Burdam',
+      role: lang === 'id' ? 'Spesialis Diving & Bawah Laut' : 'Marine & Diving Specialist',
+      image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80',
+      instagram: 'paulus_dive',
+      whatsapp: '+628214959957',
+    },
+    {
+      name: 'Siska Mansim',
+      role: lang === 'id' ? 'Konsultan Perjalanan & Dukungan' : 'Travel Consultant & Support',
+      image: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&auto=format&fit=crop&q=80',
+      instagram: 'siska_papua',
+      whatsapp: '+628214959958',
+    },
+  ];
+
   const tourCategories: Array<{ slug: string; label: string }> = [
     { slug: 'group_tours', label: 'Group Tours' },
     { slug: 'underwater_tours', label: 'Underwater Tours' },
@@ -46,28 +102,43 @@ export function AboutPage({
   ];
 
   return (
-    <div className="max-w-[1040px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-5 sm:space-y-6">
-      <div className="bg-white rounded-2xl sm:rounded-3xl border border-sky-100 shadow-xs p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-        <div className="md:col-span-7 space-y-3">
-          <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#0066CC]">{kicker}</p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B2D48] leading-tight">
+    <div className="max-w-[1040px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8 bg-white text-[#0B2D48]">
+      {/* Hero / About Card */}
+      <div className="bg-white rounded-3xl border border-sky-100 shadow-sm p-6 sm:p-9 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <div className="md:col-span-7 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-extrabold tracking-[0.14em] text-[#0066CC]">{kicker}</p>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0066CC] hover:bg-[#0052A3] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+            >
+              <Instagram className="w-3.5 h-3.5 text-[#FACC15]" />
+              <span>{shareCopied ? (lang === 'id' ? 'Link Tersalin!' : 'Link Copied!') : (lang === 'id' ? 'Bagikan Halaman' : 'Share Page')}</span>
+            </button>
+          </div>
+
+          <h1 className="text-2xl sm:text-4xl font-extrabold text-[#0B2D48] leading-tight">
             {title}
           </h1>
-          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#005BB5] bg-sky-50 border border-sky-100 rounded-full px-3 py-1">
+
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#005BB5] bg-sky-50 border border-sky-100 rounded-full px-3.5 py-1">
             <MapPin className="w-3.5 h-3.5" />
             <span>Sorong, Papua Barat Daya, Indonesia</span>
           </p>
+
           <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
             {body}
           </p>
+
           {onNavigate && (
-            <div className="pt-1 flex flex-wrap gap-1.5">
+            <div className="pt-2 flex flex-wrap gap-1.5">
               {tourCategories.map((cat) => (
                 <button
                   key={cat.slug}
                   type="button"
                   onClick={() => onNavigate({ page: 'packages', tripType: cat.slug })}
-                  className="px-3 py-1.5 rounded-full bg-sky-50 hover:bg-[#0066CC] text-[#0B3B73] hover:text-white border border-sky-200/80 text-[11px] font-bold transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full bg-sky-50 hover:bg-[#0066CC] text-[#0B3B73] hover:text-white border border-sky-200 text-xs font-bold transition-colors cursor-pointer"
                 >
                   {cat.label}
                 </button>
@@ -77,31 +148,94 @@ export function AboutPage({
         </div>
 
         {about?.heroImageUrl && (
-          <div className="md:col-span-5 rounded-2xl overflow-hidden border border-sky-100 h-48 sm:h-60">
+          <div className="md:col-span-5 rounded-2xl overflow-hidden border border-sky-100 h-56 sm:h-72 shadow-md">
             <ResilientImage
               src={about.heroImageUrl}
               alt={title}
               fallbackTheme="ocean"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
             />
           </div>
         )}
       </div>
 
       {cards.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {cards.map((item) => (
-            <div key={item.id} className="bg-white rounded-2xl p-4 sm:p-5 border border-sky-100 shadow-xs">
+            <div key={item.id} className="bg-white rounded-2xl p-5 sm:p-6 border border-sky-100 shadow-sm hover:border-sky-200 transition-colors">
               <h2 className="text-sm sm:text-base font-extrabold text-[#0B2D48]">
                 {item.title[lang]}
               </h2>
-              <p className="mt-1.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {item.description[lang]}
               </p>
             </div>
           ))}
         </div>
       )}
+
+      {/* TEAM MEMBERS SECTION — Small Square Photos with Animation */}
+      <div className="bg-gradient-to-br from-white via-sky-50/50 to-white rounded-3xl border border-sky-100 p-6 sm:p-9 space-y-6 shadow-sm">
+        <div className="text-center max-w-xl mx-auto space-y-1">
+          <p className="text-[10px] font-extrabold tracking-[0.16em] text-[#0066CC] uppercase">
+            {lang === 'id' ? 'TIM AHLI KAMI' : 'OUR EXPERT TEAM'}
+          </p>
+          <h2 className="text-xl sm:text-2xl font-extrabold text-[#0B2D48]">
+            {lang === 'id' ? 'Di Balik Petualangan Anda' : 'Behind Your Adventures'}
+          </h2>
+          <p className="text-xs text-slate-600">
+            {lang === 'id'
+              ? 'Warga lokal berpengalaman siap mendampingi penjelajahan Anda di Papua Barat Daya.'
+              : 'Experienced local experts ready to accompany your expedition in Southwest Papua.'}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {teamMembers.map((member, idx) => (
+            <div
+              key={member.name}
+              className="group bg-white rounded-2xl p-4 border border-sky-100 shadow-xs hover:shadow-md transition-all hover:-translate-y-1 flex flex-col items-center text-center space-y-3"
+              style={{ animationDelay: `${idx * 150}ms` }}
+            >
+              {/* Small square animated photo */}
+              <div className="relative w-20 h-20 rounded-xl overflow-hidden border-2 border-sky-200 shadow-sm group-hover:border-[#0066CC] transition-colors">
+                <img
+                  src={member.image}
+                  alt={member.name}
+                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                />
+              </div>
+
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-extrabold text-[#0B2D48]">{member.name}</h3>
+                <p className="text-[11px] font-semibold text-[#0066CC] leading-snug">{member.role}</p>
+              </div>
+
+              {/* Social media links */}
+              <div className="flex items-center gap-2 pt-1">
+                <a
+                  href={`https://instagram.com/${member.instagram}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-7 h-7 rounded-lg bg-pink-50 text-pink-600 hover:bg-pink-100 flex items-center justify-center transition-colors"
+                  aria-label="Instagram"
+                >
+                  <Instagram className="w-3.5 h-3.5" />
+                </a>
+                <a
+                  href={buildWhatsAppUrl(member.whatsapp, `Halo ${member.name}, saya ingin konsultasi tour.`)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 flex items-center justify-center transition-colors"
+                  aria-label="WhatsApp"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
