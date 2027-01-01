@@ -66,6 +66,34 @@ export default defineConfig(() => {
               handler: 'NetworkOnly',
             },
             {
+              urlPattern: /\.(?:png|jpg|jpeg|svg|webp|gif|avif)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'travelerspapua-images-cache',
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/(images\.unsplash\.com|res\.cloudinary\.com)\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'travelerspapua-remote-images-cache',
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
