@@ -34,11 +34,79 @@ import {
   validateQuota,
 } from '../utils/booking';
 import { mergeSettingsWithDefaults } from '../utils/cms';
+import {
+  mergeRemoteStore,
+  resolveApiBaseUrl,
+  type MysqlHealthInfo,
+  type MysqlSyncState,
+} from '../utils/mysqlSync';
 
-export const API_BASE_URL: string = (import.meta.env?.VITE_API_BASE_URL as string | undefined) || '';
+export const API_BASE_URL: string = resolveApiBaseUrl(
+  import.meta.env?.VITE_API_BASE_URL as string | undefined,
+  typeof window !== 'undefined' ? window.location.hostname : ''
+);
 export const IS_DEMO_MODE = !API_BASE_URL;
 
 const STORAGE_KEY = 'travelerspapua_store_v4';
+
+// In-memory auth token only (never persisted to localStorage/sessionStorage)
+let mysqlBearerToken: string | null = null;
+let mysqlConnected = false;
+let mysqlSyncListeners: Array<(status: MysqlSyncStatusInfo) => void> = [];
+let pendingAutoSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingStateForSync: AppStoreState | null = null;
+let currentSyncInfo: MysqlSyncStatusInfo = {
+  state: API_BASE_URL ? 'checking' : 'disconnected',
+  apiBaseUrl: API_BASE_URL,
+  lastSyncedAt: null,
+  revision: 0,
+  lastError: null,
+};
+
+export interface MysqlSyncStatusInfo {
+  state: MysqlSyncState;
+  apiBaseUrl: string;
+  lastSyncedAt: string | null;
+  revision: number;
+  lastError: string | null;
+}
+
+function emitSyncStatus(patch: Partial<MysqlSyncStatusInfo>): void {
+  currentSyncInfo = { ...currentSyncInfo, ...patch };
+  for (const listener of mysqlSyncListeners) {
+    try {
+      listener(currentSyncInfo);
+    } catch {
+      // ignore subscriber errors
+    }
+  }
+}
+
+export function getMysqlSyncStatus(): MysqlSyncStatusInfo {
+  return currentSyncInfo;
+}
+
+export function subscribeMysqlSyncStatus(
+  listener: (status: MysqlSyncStatusInfo) => void
+): () => void {
+  mysqlSyncListeners.push(listener);
+  listener(currentSyncInfo);
+  return () => {
+    mysqlSyncListeners = mysqlSyncListeners.filter((l) => l !== listener);
+  };
+}
+
+export function setMysqlAuthToken(token: string | null): void {
+  mysqlBearerToken = token;
+}
+
+export function getMysqlAuthToken(): string | null {
+  return mysqlBearerToken;
+}
+
+export function isMysqlConnected(): boolean {
+  return mysqlConnected;
+}
 
 export interface AppStoreState {
   users: User[];
@@ -122,11 +190,21 @@ export function createAuditLog(
   };
 }
 
-export function saveStore(state: AppStoreState): void {
+function saveLocalCache(state: AppStoreState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors in restricted browsing contexts
+  }
+}
+
+export function saveStore(
+  state: AppStoreState,
+  options?: { skipRemoteSync?: boolean }
+): void {
+  saveLocalCache(state);
+  if (!options?.skipRemoteSync && mysqlConnected && mysqlBearerToken) {
+    scheduleMysqlAutoSync(state);
   }
 }
 
@@ -136,28 +214,246 @@ export function resetDemoStore(): AppStoreState {
   return initial;
 }
 
-// Clean REST API helper ready for Flaz Cloud cPanel PHP Native backend (/api/v1/*)
+// REST API helper for Flaz Cloud cPanel PHP Native + MySQL backend (/api/v1/*)
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   if (!API_BASE_URL) {
-    throw new Error('VITE_API_BASE_URL is not configured; using local demo store.');
+    throw new Error('VITE_API_BASE_URL is not configured; using local store.');
   }
   const url = `${API_BASE_URL.replace(/\/$/, '')}${path}`;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'TravelersPapua-Web',
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (mysqlBearerToken) {
+    headers.Authorization = `Bearer ${mysqlBearerToken}`;
+  }
   const res = await fetch(url, {
     ...init,
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
+    headers,
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.message || `API request failed (${res.status})`);
+    throw new Error(body.message || body.error || `API request failed (${res.status})`);
   }
   return (await res.json()) as T;
 }
 
+export async function checkMysqlHealth(): Promise<MysqlHealthInfo | null> {
+  if (!API_BASE_URL) {
+    mysqlConnected = false;
+    emitSyncStatus({ state: 'disconnected', lastError: null });
+    return null;
+  }
+  emitSyncStatus({ state: 'checking', lastError: null });
+  try {
+    const health = await apiRequest<MysqlHealthInfo>('/health', { method: 'GET' });
+    if (health && health.ok && health.engine === 'mysql') {
+      mysqlConnected = true;
+      emitSyncStatus({
+        state: 'synced',
+        revision: health.revision ?? 0,
+        lastSyncedAt: health.lastUpdatedAt ?? currentSyncInfo.lastSyncedAt,
+        lastError: null,
+      });
+      return health;
+    }
+    mysqlConnected = false;
+    emitSyncStatus({ state: 'disconnected', lastError: null });
+    return null;
+  } catch (err) {
+    mysqlConnected = false;
+    emitSyncStatus({
+      state: 'error',
+      lastError: err instanceof Error ? err.message : 'Gagal menghubungi API cPanel MySQL.',
+    });
+    return null;
+  }
+}
+
+export async function fetchStoreFromMysql(
+  localFallback: AppStoreState,
+  preferAdminEndpoint = false
+): Promise<{ state: AppStoreState; initialized: boolean; revision: number } | null> {
+  if (!API_BASE_URL || !mysqlConnected) return null;
+  const endpoint = preferAdminEndpoint && mysqlBearerToken ? '/store/admin' : '/store';
+  try {
+    const res = await apiRequest<{
+      ok: boolean;
+      initialized: boolean;
+      revision: number;
+      updatedAt?: string;
+      data: Partial<AppStoreState> | null;
+    }>(endpoint, { method: 'GET' });
+
+    if (!res.ok) return null;
+    emitSyncStatus({
+      state: 'synced',
+      revision: res.revision ?? 0,
+      lastSyncedAt: res.updatedAt ?? new Date().toISOString(),
+      lastError: null,
+    });
+    if (!res.initialized || !res.data) {
+      return { state: localFallback, initialized: false, revision: 0 };
+    }
+    const merged = mergeRemoteStore(localFallback, res.data);
+    saveLocalCache(merged);
+    return { state: merged, initialized: true, revision: res.revision ?? 1 };
+  } catch (err) {
+    emitSyncStatus({
+      state: 'error',
+      lastError: err instanceof Error ? err.message : 'Gagal mengambil data dari MySQL.',
+    });
+    return null;
+  }
+}
+
+export async function pushStoreToMysql(state: AppStoreState): Promise<boolean> {
+  if (!API_BASE_URL || !mysqlConnected || !mysqlBearerToken) return false;
+  emitSyncStatus({ state: 'syncing', lastError: null });
+  try {
+    const res = await apiRequest<{ ok: boolean; revision: number; updatedAt: string }>('/store', {
+      method: 'PUT',
+      body: JSON.stringify({ data: state }),
+    });
+    if (res.ok) {
+      emitSyncStatus({
+        state: 'synced',
+        revision: res.revision,
+        lastSyncedAt: res.updatedAt,
+        lastError: null,
+      });
+      return true;
+    }
+    emitSyncStatus({ state: 'error', lastError: 'Gagal menyimpan ke MySQL.' });
+    return false;
+  } catch (err) {
+    emitSyncStatus({
+      state: 'error',
+      lastError: err instanceof Error ? err.message : 'Sinkronisasi MySQL gagal.',
+    });
+    return false;
+  }
+}
+
+export function scheduleMysqlAutoSync(state: AppStoreState, delayMs = 450): void {
+  pendingStateForSync = state;
+  if (pendingAutoSyncTimer) {
+    clearTimeout(pendingAutoSyncTimer);
+  }
+  emitSyncStatus({ state: 'syncing', lastError: null });
+  pendingAutoSyncTimer = setTimeout(() => {
+    const snapshot = pendingStateForSync;
+    pendingAutoSyncTimer = null;
+    pendingStateForSync = null;
+    if (snapshot) {
+      void pushStoreToMysql(snapshot);
+    }
+  }, delayMs);
+}
+
+export function flushMysqlAutoSync(): void {
+  if (pendingAutoSyncTimer) {
+    clearTimeout(pendingAutoSyncTimer);
+    pendingAutoSyncTimer = null;
+  }
+  if (pendingStateForSync) {
+    const snapshot = pendingStateForSync;
+    pendingStateForSync = null;
+    void pushStoreToMysql(snapshot);
+  }
+}
+
+export async function loginWithMysql(
+  identifier: string,
+  password: string
+): Promise<{ user: User; token: string } | null> {
+  if (!API_BASE_URL || !mysqlConnected) return null;
+  const res = await apiRequest<{ ok: boolean; user: User; token: string }>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ identifier, password }),
+  });
+  if (res.ok && res.token && res.user) {
+    setMysqlAuthToken(res.token);
+    return { user: res.user, token: res.token };
+  }
+  return null;
+}
+
+export async function logoutFromMysql(): Promise<void> {
+  if (!API_BASE_URL || !mysqlConnected) {
+    setMysqlAuthToken(null);
+    return;
+  }
+  try {
+    await apiRequest('/auth/logout', { method: 'POST' });
+  } catch {
+    // Clear local memory token regardless
+  } finally {
+    setMysqlAuthToken(null);
+  }
+}
+
+export async function postPublicBookingToMysql(
+  payload: CreateBookingPayload
+): Promise<{ ok: true; code: string; booking: Booking } | null> {
+  if (!API_BASE_URL || !mysqlConnected) return null;
+  const res = await apiRequest<{ ok: boolean; code: string; booking: Booking }>(
+    '/public/bookings',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+  if (res.ok && res.booking) {
+    return { ok: true, code: res.code, booking: res.booking };
+  }
+  return null;
+}
+
+export async function postPublicContactToMysql(payload: {
+  name: string;
+  email: string;
+  phone: string;
+  subject: string;
+  message: string;
+}): Promise<boolean> {
+  if (!API_BASE_URL || !mysqlConnected) return false;
+  const res = await apiRequest<{ ok: boolean }>('/public/contact', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return Boolean(res.ok);
+}
+
+export async function postPublicPaymentProofToMysql(
+  bookingCode: string,
+  proof: Omit<PaymentProof, 'id' | 'bookingCode' | 'uploadedAt'>
+): Promise<boolean> {
+  if (!API_BASE_URL || !mysqlConnected) return false;
+  const res = await apiRequest<{ ok: boolean }>('/public/payment-proof', {
+    method: 'POST',
+    body: JSON.stringify({ bookingCode, ...proof }),
+  });
+  return Boolean(res.ok);
+}
+
+export async function postPublicCancellationToMysql(
+  bookingCode: string,
+  reason: string,
+  customerEmail: string
+): Promise<boolean> {
+  if (!API_BASE_URL || !mysqlConnected) return false;
+  const res = await apiRequest<{ ok: boolean }>('/public/cancellation', {
+    method: 'POST',
+    body: JSON.stringify({ bookingCode, reason, customerEmail }),
+  });
+  return Boolean(res.ok);
+}
+
 export interface CreateBookingPayload {
+  code?: string;
   packageId: number;
   scheduleId: number;
   customerId: number;

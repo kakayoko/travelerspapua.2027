@@ -104,9 +104,8 @@ export function Header({
             aria-label={`${settings.platformName} Home`}
           >
             <BrandLogoMark
-              customLogoSrc={settings.logoUrl}
               alt={settings.platformName}
-              className="w-6 h-5 sm:w-7 sm:h-6 lg:w-8 lg:h-7 shrink-0"
+              className="w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 shrink-0"
             />
             <span className="text-[14.5px] sm:text-[16px] lg:text-[17px] font-extrabold tracking-tight text-[#0B2D48] whitespace-nowrap leading-none">
               {brandFirst}

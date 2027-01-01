@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Database,
   Download,
   FileText,
   LayoutDashboard,
@@ -14,11 +15,13 @@ import {
   MapPin,
   Palette,
   Percent,
+  RefreshCw,
   Save,
   Search,
   Settings,
   Tags,
   Trash2,
+  UploadCloud,
   Users,
   Wallet,
   X,
@@ -51,6 +54,7 @@ import {
 } from '../i18n/translations';
 import { DEFAULT_USD_RATE, formatRupiah, generateCsvContent } from '../utils/booking';
 import { canAccessSuperAdminCMS } from '../utils/cms';
+import type { MysqlSyncStatusInfo } from '../services/api';
 import { BookingStatusDonut, RevenueBarChart } from './AdminCharts';
 import { DashboardShell, SemanticStatus, StatCard, type DashboardNavItem } from './DashboardShell';
 import { BankAccountsPanel, BrandingCmsPanel, PagesCmsPanel, UsersManagerPanel } from './SuperAdminCMS';
@@ -102,6 +106,11 @@ interface AdminDashboardProps {
   onDeleteUser: (userId: number) => void;
   onDeleteAuditLog: (id: number) => void;
   onClearAuditLogs: () => void;
+  mysqlStatus?: MysqlSyncStatusInfo;
+  onCheckMysql?: () => void;
+  onPushMysql?: () => void;
+  onPullMysql?: () => void;
+  onExportSql?: () => void;
   onViewSite: () => void;
   onLogout: () => void;
 }
@@ -163,6 +172,11 @@ export function AdminDashboard({
   onDeleteUser,
   onDeleteAuditLog,
   onClearAuditLogs,
+  mysqlStatus,
+  onCheckMysql,
+  onPushMysql,
+  onPullMysql,
+  onExportSql,
   onViewSite,
   onLogout,
 }: AdminDashboardProps) {
@@ -1007,6 +1021,146 @@ export function AdminDashboard({
               }
             />
           </div>
+
+          {isSuperAdmin && (
+            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/85 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-sky-50 text-[#0066CC] flex items-center justify-center shrink-0">
+                    <Database className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-extrabold text-[#0B2D48]">
+                      {lang === 'id' ? 'Database cPanel MySQL' : 'cPanel MySQL Database'}
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                      {lang === 'id'
+                        ? 'Semua perubahan CMS, paket tours, harga IDR/USD, jadwal, booking, user, artikel, FAQ, dan pengaturan tersimpan otomatis ke MySQL cPanel saat terhubung.'
+                        : 'All CMS updates, tour packages, IDR/USD pricing, schedules, bookings, users, articles, FAQs, and settings auto-save to cPanel MySQL when connected.'}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 self-start ${
+                    mysqlStatus?.state === 'synced'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : mysqlStatus?.state === 'syncing' || mysqlStatus?.state === 'checking'
+                      ? 'bg-sky-50 text-[#0066CC] border border-sky-200'
+                      : mysqlStatus?.state === 'error'
+                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      mysqlStatus?.state === 'synced'
+                        ? 'bg-emerald-500'
+                        : mysqlStatus?.state === 'syncing' || mysqlStatus?.state === 'checking'
+                        ? 'bg-[#0066CC] animate-pulse'
+                        : mysqlStatus?.state === 'error'
+                        ? 'bg-rose-500'
+                        : 'bg-amber-500'
+                    }`}
+                  />
+                  <span>
+                    {mysqlStatus?.state === 'synced'
+                      ? lang === 'id'
+                        ? `Tersambung · Rev #${mysqlStatus.revision}`
+                        : `Connected · Rev #${mysqlStatus.revision}`
+                      : mysqlStatus?.state === 'syncing'
+                      ? lang === 'id'
+                        ? 'Menyimpan otomatis...'
+                        : 'Auto-saving...'
+                      : mysqlStatus?.state === 'checking'
+                      ? lang === 'id'
+                        ? 'Memeriksa MySQL...'
+                        : 'Checking MySQL...'
+                      : mysqlStatus?.state === 'error'
+                      ? lang === 'id'
+                        ? 'Gagal terhubung'
+                        : 'Connection error'
+                      : lang === 'id'
+                      ? 'Siap di-deploy ke cPanel'
+                      : 'Ready for cPanel deploy'}
+                  </span>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
+                  <span className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                    {lang === 'id' ? 'Endpoint API' : 'API Endpoint'}
+                  </span>
+                  <span className="block mt-0.5 font-semibold text-[#0B2D48] break-all">
+                    {mysqlStatus?.apiBaseUrl || (lang === 'id' ? 'Otomatis (/api/v1 saat di cPanel)' : 'Auto (/api/v1 on cPanel)')}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
+                  <span className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                    {lang === 'id' ? 'Sinkronisasi Terakhir' : 'Last Synced'}
+                  </span>
+                  <span className="block mt-0.5 font-semibold text-[#0B2D48]">
+                    {mysqlStatus?.lastSyncedAt
+                      ? new Date(mysqlStatus.lastSyncedAt).toLocaleString(lang === 'id' ? 'id-ID' : 'en-US')
+                      : lang === 'id'
+                      ? 'Menggunakan penyimpanan lokal sementara'
+                      : 'Using temporary local cache'}
+                  </span>
+                </div>
+              </div>
+
+              {mysqlStatus?.lastError && (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+                  {mysqlStatus.lastError}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {onCheckMysql && (
+                  <button
+                    type="button"
+                    onClick={onCheckMysql}
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#0B2D48] text-xs font-bold cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{lang === 'id' ? 'Cek Koneksi' : 'Check Connection'}</span>
+                  </button>
+                )}
+                {onPushMysql && (
+                  <button
+                    type="button"
+                    onClick={onPushMysql}
+                    disabled={mysqlStatus?.state !== 'synced' && mysqlStatus?.state !== 'syncing'}
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#0066CC] hover:bg-[#0052A3] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    <span>{lang === 'id' ? 'Simpan ke MySQL' : 'Push to MySQL'}</span>
+                  </button>
+                )}
+                {onPullMysql && (
+                  <button
+                    type="button"
+                    onClick={onPullMysql}
+                    disabled={mysqlStatus?.state !== 'synced'}
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 disabled:opacity-45 text-[#0066CC] text-xs font-bold cursor-pointer"
+                  >
+                    <Database className="w-3.5 h-3.5" />
+                    <span>{lang === 'id' ? 'Muat dari MySQL' : 'Pull from MySQL'}</span>
+                  </button>
+                )}
+                {onExportSql && (
+                  <button
+                    type="button"
+                    onClick={onExportSql}
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold cursor-pointer sm:ml-auto"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{lang === 'id' ? 'Unduh Backup .SQL' : 'Download .SQL Backup'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

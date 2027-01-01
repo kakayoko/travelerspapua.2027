@@ -65,8 +65,7 @@ export function DashboardShell<T extends string>({
           <div className="px-4 py-4 border-b border-slate-100 flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center shrink-0 overflow-hidden">
               <BrandLogoMark
-                className="w-7 h-7"
-                customLogoSrc={settings.logoUrl}
+                className="w-7 h-7 shrink-0"
                 alt={settings.platformName}
               />
             </div>

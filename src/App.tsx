@@ -17,16 +17,30 @@ import type {
 } from './types';
 import {
   attachPaymentProofInStore,
+  checkMysqlHealth,
   createAuditLog,
   createBookingInStore,
+  fetchStoreFromMysql,
+  flushMysqlAutoSync,
+  getMysqlSyncStatus,
+  isMysqlConnected,
   loadStore,
+  logoutFromMysql,
+  postPublicBookingToMysql,
+  postPublicCancellationToMysql,
+  postPublicContactToMysql,
+  postPublicPaymentProofToMysql,
+  pushStoreToMysql,
   requestCancellationInStore,
   reviewPaymentInStore,
   saveStore,
+  subscribeMysqlSyncStatus,
   updateBookingStatusInStore,
   type AppStoreState,
+  type MysqlSyncStatusInfo,
 } from './services/api';
 import { canAccessSuperAdminCMS, canDeleteUser } from './utils/cms';
+import { buildSqlBackup } from './utils/mysqlSync';
 import { toPublicUser } from './utils/auth';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -58,6 +72,7 @@ export default function App() {
   const [route, setRoute] = useState<AppRoute>({ page: 'home' });
   const [authOpen, setAuthOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [mysqlStatus, setMysqlStatus] = useState<MysqlSyncStatusInfo>(() => getMysqlSyncStatus());
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
@@ -70,6 +85,35 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeMysqlSyncStatus(setMysqlStatus);
+    let active = true;
+
+    const bootstrapMysql = async () => {
+      const health = await checkMysqlHealth();
+      if (!active || !health?.ok) return;
+      const remote = await fetchStoreFromMysql(loadStore(), false);
+      if (active && remote?.initialized) {
+        setStore(remote.state);
+      }
+    };
+    void bootstrapMysql();
+
+    const handleBeforeUnload = () => flushMysqlAutoSync();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') flushMysqlAutoSync();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      active = false;
+      unsubscribe();
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     const brand = store.settings.platformName;
@@ -150,9 +194,22 @@ export default function App() {
         ? `Selamat datang, ${safeUser.name}.`
         : `Welcome back, ${safeUser.name}.`
     );
+
+    if (isMysqlConnected() && canAccessSuperAdminCMS(safeUser.role)) {
+      void (async () => {
+        const remote = await fetchStoreFromMysql(store, true);
+        if (remote && !remote.initialized) {
+          await pushStoreToMysql(store);
+        } else if (remote?.initialized) {
+          setStore(remote.state);
+        }
+      })();
+    }
   };
 
   const handleLogout = () => {
+    flushMysqlAutoSync();
+    void logoutFromMysql();
     setCurrentUser(null);
     navigate({ page: 'home' });
     showToast(lang === 'id' ? 'Anda telah keluar.' : 'Signed out.');
@@ -191,6 +248,13 @@ export default function App() {
       return { ok: false, error: res.error };
     }
     setStore(res.state);
+    if (isMysqlConnected()) {
+      void postPublicBookingToMysql({
+        ...payload,
+        code: res.booking.code,
+        customerId: activeUser.id,
+      }).catch(() => undefined);
+    }
     showToast(
       lang === 'id'
         ? `Booking ${res.booking.code} berhasil dibuat! Silakan unggah bukti transfer.`
@@ -210,6 +274,9 @@ export default function App() {
       currentUser?.name ?? 'Pelanggan'
     );
     setStore(next);
+    if (isMysqlConnected()) {
+      void postPublicPaymentProofToMysql(bookingCode, proof).catch(() => undefined);
+    }
     showToast(
       lang === 'id'
         ? `Bukti transfer untuk ${bookingCode} berhasil diunggah.`
@@ -221,6 +288,11 @@ export default function App() {
     if (!currentUser) return;
     const next = requestCancellationInStore(store, bookingCode, reason, currentUser);
     setStore(next);
+    if (isMysqlConnected()) {
+      void postPublicCancellationToMysql(bookingCode, reason, currentUser.email).catch(
+        () => undefined
+      );
+    }
     showToast(
       lang === 'id'
         ? `Pengajuan pembatalan ${bookingCode} diterima.`
@@ -864,6 +936,83 @@ export default function App() {
     };
     setStore(next);
     saveStore(next);
+    if (isMysqlConnected()) {
+      void postPublicContactToMysql(payload).catch(() => undefined);
+    }
+  };
+
+  const handleCheckMysql = () => {
+    void (async () => {
+      const health = await checkMysqlHealth();
+      showToast(
+        health?.ok
+          ? lang === 'id'
+            ? 'Tersambung ke database MySQL cPanel.'
+            : 'Connected to cPanel MySQL database.'
+          : lang === 'id'
+          ? 'API MySQL cPanel belum terhubung. Pastikan sudah di-deploy di cPanel.'
+          : 'cPanel MySQL API is not reachable yet.'
+      );
+    })();
+  };
+
+  const handlePushMysql = () => {
+    void (async () => {
+      const ok = await pushStoreToMysql(store);
+      showToast(
+        ok
+          ? lang === 'id'
+            ? 'Semua data berhasil disimpan ke MySQL cPanel.'
+            : 'All data saved to cPanel MySQL.'
+          : lang === 'id'
+          ? 'Gagal menyimpan ke MySQL. Periksa login admin & koneksi server.'
+          : 'Failed to save to MySQL.'
+      );
+    })();
+  };
+
+  const handlePullMysql = () => {
+    void (async () => {
+      const remote = await fetchStoreFromMysql(
+        store,
+        Boolean(currentUser && canAccessSuperAdminCMS(currentUser.role))
+      );
+      if (remote?.initialized) {
+        setStore(remote.state);
+        showToast(
+          lang === 'id'
+            ? 'Data terbaru berhasil dimuat dari MySQL cPanel.'
+            : 'Latest data loaded from cPanel MySQL.'
+        );
+      } else {
+        showToast(
+          lang === 'id'
+            ? 'Belum ada data di MySQL cPanel.'
+            : 'No data initialized in cPanel MySQL yet.'
+        );
+      }
+    })();
+  };
+
+  const handleExportSql = () => {
+    const sqlContent = buildSqlBackup(
+      store as unknown as Parameters<typeof buildSqlBackup>[0],
+      currentUser?.email || 'super_admin'
+    );
+    const blob = new Blob([sqlContent], { type: 'application/sql;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `travelerspapua-mysql-backup-${new Date().toISOString().slice(0, 10)}.sql`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(
+      lang === 'id'
+        ? 'Backup database .SQL siap diimpor ke phpMyAdmin cPanel.'
+        : 'Database .SQL backup downloaded for phpMyAdmin.'
+    );
   };
 
   const renderPage = () => {
@@ -1038,6 +1187,11 @@ export default function App() {
               onDeleteUser={handleDeleteUser}
               onDeleteAuditLog={handleDeleteAuditLog}
               onClearAuditLogs={handleClearAuditLogs}
+              mysqlStatus={mysqlStatus}
+              onCheckMysql={handleCheckMysql}
+              onPushMysql={handlePushMysql}
+              onPullMysql={handlePullMysql}
+              onExportSql={handleExportSql}
               onViewSite={() => navigate({ page: 'home' })}
               onLogout={handleLogout}
             />

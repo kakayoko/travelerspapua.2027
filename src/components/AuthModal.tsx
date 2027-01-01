@@ -15,6 +15,7 @@ import type { Language, PlatformSettings, User } from '../types';
 import { ASSETS } from '../data/seedData';
 import { splitBrandName } from '../utils/cms';
 import { findUserByIdentifier, toPublicUser, verifyPassword } from '../utils/auth';
+import { isMysqlConnected, loginWithMysql } from '../services/api';
 import { BrandLogoMark } from './Icons';
 import { TravelCompassDecor } from './PapuaIcons';
 
@@ -58,6 +59,26 @@ export function AuthModal({
 
     setSubmitting(true);
     try {
+      if (isMysqlConnected()) {
+        try {
+          const remote = await loginWithMysql(cleanId, password);
+          if (remote?.user) {
+            onLogin(toPublicUser(remote.user));
+            onClose();
+            return;
+          }
+        } catch (err) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : lang === 'id'
+              ? 'Username/email atau kata sandi tidak sesuai.'
+              : 'Invalid username/email or password.'
+          );
+          return;
+        }
+      }
+
       const found = findUserByIdentifier(users, cleanId);
       const ok = found
         ? await verifyPassword(password, found.passwordSalt, found.passwordHash)
@@ -115,9 +136,9 @@ export function AuthModal({
           {/* Live Brand Badge */}
           <div className="relative z-10 inline-flex items-center gap-2 self-start px-3.5 py-2 rounded-full bg-white/14 backdrop-blur-md border border-white/20">
             <BrandLogoMark
-              customLogoSrc={settings.logoUrl}
+              variant="light"
               alt={settings.platformName}
-              className="w-6 h-5 shrink-0"
+              className="w-7 h-7 shrink-0"
             />
             <span className="text-sm font-extrabold tracking-tight text-white">
               {brandFirst}

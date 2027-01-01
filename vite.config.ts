@@ -12,7 +12,12 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'icon-maskable.svg', 'apple-touch-icon.png'],
+        includeAssets: [
+          'favicon.png',
+          'logo-travelerspapua.png',
+          'logo-travelerspapua-white.png',
+          'apple-touch-icon.png',
+        ],
         manifest: {
           id: '/',
           name: 'TravelersPapua — Explore the Extraordinary',

@@ -31,7 +31,7 @@ import {
   splitBrandName,
   validateBrandImageFile,
 } from '../utils/cms';
-import { BrandLogoMark } from './Icons';
+import { BrandLogoMark, PERMANENT_LOGO_SRC } from './Icons';
 import { SemanticStatus } from './DashboardShell';
 import { hashPassword } from '../utils/auth';
 
@@ -455,8 +455,8 @@ export function BrandingCmsPanel({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     onSaveSettings(
-      draft,
-      `Super Admin memperbarui branding, logo, dan konten halaman utama (${draft.platformName}).`
+      { ...draft, logoUrl: PERMANENT_LOGO_SRC },
+      `Super Admin memperbarui branding dan konten halaman utama (${draft.platformName}).`
     );
     setIsDirty(false);
     setSavedMsg(
@@ -527,17 +527,26 @@ export function BrandingCmsPanel({
               />
             </label>
 
-            <ImagePickerField
-              lang={lang}
-              label={lang === 'id' ? 'Logo Website (PNG / SVG / WebP)' : 'Website Logo (PNG / SVG / WebP)'}
-              value={draft.logoUrl}
-              maxDimension={320}
-              previewClass="w-20 h-20"
-              objectFit="object-contain"
-              onChange={(logoUrl) => patchDraft((prev) => ({ ...prev, logoUrl }))}
-              onReset={() => patchDraft((prev) => ({ ...prev, logoUrl: null }))}
-              resetLabel={lang === 'id' ? 'Logo Default' : 'Default Logo'}
-            />
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 flex items-center gap-3.5">
+              <div className="w-16 h-16 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1.5 shrink-0">
+                <BrandLogoMark className="w-full h-full" alt={draft.platformName} />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-extrabold text-[#0B2D48]">
+                    {lang === 'id' ? 'Logo Resmi Permanen' : 'Permanent Official Logo'}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold">
+                    {lang === 'id' ? 'Dikunci' : 'Locked'}
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-slate-500 leading-relaxed">
+                  {lang === 'id'
+                    ? 'Logo utama sudah ditetapkan secara permanen di seluruh halaman, dashboard, favicon, dan ikon aplikasi sehingga tidak dapat diganti dari CMS.'
+                    : 'The official brand emblem is permanently locked across all pages, dashboards, favicons, and app icons and cannot be changed from CMS.'}
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="lg:col-span-5 space-y-2.5">
@@ -550,8 +559,7 @@ export function BrandingCmsPanel({
               </p>
               <div className="inline-flex items-center gap-2 h-11 px-4 rounded-full bg-white border border-sky-100 shadow-xs">
                 <BrandLogoMark
-                  className="w-7 h-6"
-                  customLogoSrc={draft.logoUrl}
+                  className="w-7 h-7"
                   alt={draft.platformName}
                 />
                 <span className="text-base font-extrabold tracking-tight text-[#0B2D48] whitespace-nowrap">
@@ -567,8 +575,8 @@ export function BrandingCmsPanel({
               </p>
               <div className="inline-flex items-center gap-2">
                 <BrandLogoMark
-                  className="w-7 h-6"
-                  customLogoSrc={draft.logoUrl}
+                  variant="light"
+                  className="w-8 h-8"
                   alt={draft.platformName}
                 />
                 <span className="text-base font-extrabold tracking-tight text-white whitespace-nowrap">
@@ -725,7 +733,7 @@ export function BrandingCmsPanel({
               patchDraft((prev) => ({
                 ...prev,
                 platformName: SEED_SETTINGS.platformName,
-                logoUrl: null,
+                logoUrl: PERMANENT_LOGO_SRC,
                 heroImageUrl: ASSETS.heroRajaAmpat,
                 footerImageUrl: ASSETS.footerGazebo,
                 heroContent: heroDefault,

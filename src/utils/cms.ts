@@ -78,6 +78,7 @@ export function mergeSettingsWithDefaults(
   return {
     ...defaults,
     ...override,
+    logoUrl: '/logo-travelerspapua.png',
     heroContent: override.heroContent
       ? {
           kicker: { ...defaults.heroContent!.kicker, ...override.heroContent.kicker },

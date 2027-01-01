@@ -116,9 +116,9 @@ export function Footer({ lang, settings, onNavigate }: FooterProps) {
               className="flex items-center gap-2 text-left cursor-pointer self-start"
             >
               <BrandLogoMark
-                customLogoSrc={settings.logoUrl}
+                variant="light"
                 alt={settings.platformName}
-                className="w-7 h-6"
+                className="w-8 h-8 shrink-0"
               />
               <span className="text-base font-extrabold text-white tracking-tight">
                 {brandFirst}

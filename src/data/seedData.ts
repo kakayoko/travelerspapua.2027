@@ -1318,7 +1318,7 @@ export const SEED_FAQS: FaqItem[] = [
 
 export const SEED_SETTINGS: PlatformSettings = {
   platformName: 'TravelersPapua',
-  logoUrl: null,
+  logoUrl: '/logo-travelerspapua.png',
   heroImageUrl: ASSETS.heroRajaAmpat,
   footerImageUrl: ASSETS.footerGazebo,
   heroContent: {

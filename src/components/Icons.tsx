@@ -1,60 +1,27 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Mountain } from 'lucide-react';
+
+export const PERMANENT_LOGO_SRC = '/logo-travelerspapua.png';
+export const PERMANENT_LOGO_WHITE_SRC = '/logo-travelerspapua-white.png';
 
 export function BrandLogoMark({
   className = 'w-10 h-10',
-  customLogoSrc,
-  alt = 'Brand logo',
+  variant = 'default',
+  alt = 'TravelersPapua',
 }: {
   className?: string;
+  variant?: 'default' | 'light';
   customLogoSrc?: string | null;
   alt?: string;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
-
-  useEffect(() => {
-    setImgFailed(false);
-  }, [customLogoSrc]);
-
-  if (customLogoSrc && !imgFailed) {
-    return (
-      <img
-        src={customLogoSrc}
-        alt={alt}
-        referrerPolicy="no-referrer"
-        onError={() => setImgFailed(true)}
-        className={`${className} object-contain rounded-md shrink-0`}
-      />
-    );
-  }
-
+  const src = variant === 'light' ? PERMANENT_LOGO_WHITE_SRC : PERMANENT_LOGO_SRC;
   return (
-    <svg viewBox="0 0 48 40" fill="none" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="tpSky" x1="0" y1="0" x2="48" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0EA5E9" />
-          <stop offset="100%" stopColor="#004A99" />
-        </linearGradient>
-        <linearGradient id="tpWave" x1="0" y1="22" x2="48" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#22D3EE" />
-          <stop offset="100%" stopColor="#0284C7" />
-        </linearGradient>
-      </defs>
-      <circle cx="34" cy="10" r="4.5" fill="#FACC15" />
-      <path d="M5 27L16.5 10L25 21L30.5 14L41 27H5Z" fill="url(#tpSky)" />
-      <path d="M16.5 10L20.8 16.4L16.5 15L12.5 17.5L16.5 10Z" fill="#E0F2FE" opacity="0.9" />
-      <path
-        d="M2 27.5C8 23.5 14 23.5 20 27C26 30.5 34 30.5 46 25C41 33 31 36 22 36C12 36 5 32.5 2 27.5Z"
-        fill="url(#tpWave)"
-      />
-      <path
-        d="M7 31C14 34 25 34.5 38 29.5"
-        stroke="#FFFFFF"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        opacity="0.85"
-      />
-    </svg>
+    <img
+      src={src}
+      alt={alt}
+      className={`${className} object-contain shrink-0 select-none`}
+      draggable={false}
+    />
   );
 }
 

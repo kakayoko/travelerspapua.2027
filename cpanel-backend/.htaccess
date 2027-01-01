@@ -1,5 +1,9 @@
 RewriteEngine On
 
+# Forward Authorization Bearer header to PHP on cPanel / Apache CGI
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
 # Force HTTPS on cPanel (Flaz Cloud)
 RewriteCond %{HTTPS} !=on
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
