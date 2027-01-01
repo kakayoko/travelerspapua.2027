@@ -228,8 +228,8 @@ export function HomePage({
             className="w-full h-full object-cover object-center scale-[1.01]"
             referrerPolicy="no-referrer"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#04366B]/76 via-[#085296]/34 to-[#0B2D48]/14" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#F5FAFF] via-[#E0F2FE]/12 to-[#042B55]/18" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#04366B]/78 via-[#085296]/36 to-[#0B2D48]/22" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#041E35] via-[#062947]/22 to-[#042B55]/24" />
         </div>
 
         {/* Animated explorer compass rose travel icon */}
@@ -286,7 +286,7 @@ export function HomePage({
           </div>
         </div>
 
-        {/* Soft rolling tropical clouds SVG edge */}
+        {/* Soft rolling ocean surface-to-underwater wave edge */}
         <div className="relative z-20 h-16 sm:h-20 lg:h-24 pointer-events-none">
           <svg
             viewBox="0 0 1440 120"
@@ -296,12 +296,13 @@ export function HomePage({
           >
             <path
               d="M0,78 C90,26 175,30 250,62 C335,20 450,24 540,58 C655,14 785,22 890,56 C995,20 1125,28 1225,62 C1310,28 1390,34 1440,68 L1440,120 L0,120 Z"
-              fill="#FFFFFF"
-              opacity="0.72"
+              fill="#0A4369"
+              opacity="0.46"
             />
             <path
               d="M0,92 C120,58 240,68 370,92 C510,56 670,70 810,94 C950,62 1120,66 1270,92 C1360,72 1410,74 1440,86 L1440,120 L0,120 Z"
-              fill="#F5FAFF"
+              fill="#041E35"
+              opacity="0.88"
             />
           </svg>
         </div>
@@ -312,12 +313,12 @@ export function HomePage({
         <div className="flex flex-wrap items-end justify-between gap-2.5 mb-3.5">
           <div>
             <div className="flex items-center gap-2">
-              <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#0066CC]">
+              <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#FACC15]">
                 {t.topDestinations.kicker}
               </p>
-              <span className="h-px w-10 bg-sky-200" aria-hidden="true" />
+              <span className="h-px w-10 bg-sky-300/45" aria-hidden="true" />
             </div>
-            <h2 className="mt-0.5 text-xl sm:text-2xl font-extrabold text-[#0B2D48] leading-tight">
+            <h2 className="mt-0.5 text-xl sm:text-2xl font-extrabold text-white leading-tight drop-shadow-xs">
               {t.topDestinations.title}
             </h2>
           </div>
@@ -325,7 +326,7 @@ export function HomePage({
           <button
             type="button"
             onClick={() => onNavigate({ page: 'destinations' })}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[34px] rounded-full border border-[#0066CC]/45 bg-white text-[#005BB5] hover:bg-[#0066CC] hover:text-white text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[34px] rounded-full border border-white/30 bg-white/12 backdrop-blur-xs text-white hover:bg-[#FACC15] hover:border-[#FACC15] hover:text-[#0B2D48] text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
           >
             <span>{t.topDestinations.cta}</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -464,10 +465,10 @@ export function HomePage({
           className="flex flex-wrap sm:flex-nowrap items-end justify-between gap-2 sm:gap-4 mb-3 sm:mb-4"
         >
           <div>
-            <p className="text-[10px] sm:text-xs font-extrabold tracking-[0.14em] text-[#0066CC]">
+            <p className="text-[10px] sm:text-xs font-extrabold tracking-[0.14em] text-[#FACC15]">
               {lang === 'id' ? 'KATEGORI TOURS PAPUA' : 'PAPUA TOUR CATEGORIES'}
             </p>
-            <h2 className="mt-0.5 text-lg sm:text-2xl font-extrabold text-[#0B2D48] leading-tight">
+            <h2 className="mt-0.5 text-lg sm:text-2xl font-extrabold text-white leading-tight drop-shadow-xs">
               {activeCategoryMeta
                 ? activeCategoryMeta.name
                 : lang === 'id'
@@ -475,7 +476,7 @@ export function HomePage({
                 : 'Choose Your Tour Category'}
             </h2>
             {activeCategoryMeta?.description && (
-              <p className="mt-0.5 text-xs text-slate-600">
+              <p className="mt-0.5 text-xs text-sky-100/85">
                 {activeCategoryMeta.description}
               </p>
             )}
@@ -488,7 +489,7 @@ export function HomePage({
                 tripType: selectedTourCategory ?? 'all',
               })
             }
-            className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#0066CC] hover:text-[#004A99] cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-sky-200 hover:text-[#FACC15] cursor-pointer whitespace-nowrap transition-colors"
           >
             <span>
               {activeCategoryMeta
@@ -729,10 +730,10 @@ export function HomePage({
       >
         <div className="flex flex-wrap sm:flex-nowrap items-end justify-between gap-2 mb-2.5 sm:mb-3">
           <div>
-            <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#0066CC]">
+            <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#FACC15]">
               {lang === 'id' ? 'BLOG & TIPS TRAVELING' : 'BLOG & TRAVEL TIPS'}
             </p>
-            <h2 className="mt-0.5 text-base sm:text-xl lg:text-2xl font-extrabold text-[#0B2D48] leading-tight">
+            <h2 className="mt-0.5 text-base sm:text-xl lg:text-2xl font-extrabold text-white leading-tight drop-shadow-xs">
               {lang === 'id'
                 ? 'Blog, Panduan & Tips Wisata Papua'
                 : 'Papua Travel Blog, Guides & Tips'}
@@ -741,7 +742,7 @@ export function HomePage({
           <button
             type="button"
             onClick={() => onNavigate({ page: 'blog' })}
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#0066CC] hover:text-[#004A99] cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 text-xs font-bold text-sky-200 hover:text-[#FACC15] cursor-pointer whitespace-nowrap transition-colors"
           >
             <span>{lang === 'id' ? 'Lihat Semua Tips' : 'View All Tips'}</span>
             <ArrowRight className="w-3.5 h-3.5" />

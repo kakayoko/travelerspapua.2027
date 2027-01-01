@@ -17,6 +17,7 @@ export default defineConfig(() => {
           'logo-travelerspapua.png',
           'logo-travelerspapua-white.png',
           'apple-touch-icon.png',
+          'underwater-parallax-bg.jpg',
         ],
         manifest: {
           id: '/',
@@ -24,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'TravelPapua',
           description:
             'TravelersPapua di Sorong, Papua Barat Daya: Group, Underwater, Culture, Trekking & Wildlife Tours.',
-          theme_color: '#0066CC',
-          background_color: '#F5FAFF',
+          theme_color: '#041E35',
+          background_color: '#031526',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',
@@ -53,10 +54,17 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          clientsClaim: true,
+          skipWaiting: true,
+          cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
           globIgnores: ['**/assets/aistudio/**'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: /\/api\/v1\//i,
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -88,8 +96,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

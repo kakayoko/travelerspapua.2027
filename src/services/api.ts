@@ -48,6 +48,9 @@ export const API_BASE_URL: string = resolveApiBaseUrl(
 export const IS_DEMO_MODE = !API_BASE_URL;
 
 const STORAGE_KEY = 'travelerspapua_store_v4';
+const OFFLINE_QUEUE_KEY = 'travelerspapua_offline_queue_v1';
+const REALTIME_CHANNEL_NAME = 'travelerspapua_realtime_v1';
+const TAB_ID = `tp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 // In-memory auth token only (never persisted to localStorage/sessionStorage)
 let mysqlBearerToken: string | null = null;
@@ -55,6 +58,9 @@ let mysqlConnected = false;
 let mysqlSyncListeners: Array<(status: MysqlSyncStatusInfo) => void> = [];
 let pendingAutoSyncTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingStateForSync: AppStoreState | null = null;
+let inFlightRealtimePoll = false;
+let inFlightQueueFlush = false;
+let realtimeChannel: BroadcastChannel | null = null;
 let currentSyncInfo: MysqlSyncStatusInfo = {
   state: API_BASE_URL ? 'checking' : 'disconnected',
   apiBaseUrl: API_BASE_URL,
@@ -190,19 +196,88 @@ export function createAuditLog(
   };
 }
 
-function saveLocalCache(state: AppStoreState): void {
+function getRealtimeChannel(): BroadcastChannel | null {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return null;
+  }
+  if (!realtimeChannel) {
+    try {
+      realtimeChannel = new BroadcastChannel(REALTIME_CHANNEL_NAME);
+    } catch {
+      return null;
+    }
+  }
+  return realtimeChannel;
+}
+
+function broadcastStoreUpdate(state: AppStoreState): void {
+  const ch = getRealtimeChannel();
+  if (!ch) return;
+  try {
+    ch.postMessage({
+      type: 'store_updated',
+      tabId: TAB_ID,
+      revision: currentSyncInfo.revision,
+      updatedAt: new Date().toISOString(),
+      state,
+    });
+  } catch {
+    // Ignore broadcast errors in restricted contexts
+  }
+}
+
+export function subscribeRealtimeStoreChanges(
+  onRemoteState: (state: AppStoreState) => void
+): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+
+  const ch = getRealtimeChannel();
+  const handleChannelMessage = (event: MessageEvent) => {
+    const data = event.data as
+      | { type?: string; tabId?: string; revision?: number; updatedAt?: string; state?: AppStoreState }
+      | null;
+    if (!data || data.type !== 'store_updated' || data.tabId === TAB_ID || !data.state) {
+      return;
+    }
+    if (typeof data.revision === 'number' && data.revision > currentSyncInfo.revision) {
+      emitSyncStatus({
+        revision: data.revision,
+        lastSyncedAt: data.updatedAt ?? new Date().toISOString(),
+      });
+    }
+    onRemoteState(data.state);
+  };
+
+  const handleStorageEvent = (event: StorageEvent) => {
+    if (event.key !== STORAGE_KEY || !event.newValue) return;
+    onRemoteState(loadStore());
+  };
+
+  ch?.addEventListener('message', handleChannelMessage);
+  window.addEventListener('storage', handleStorageEvent);
+
+  return () => {
+    ch?.removeEventListener('message', handleChannelMessage);
+    window.removeEventListener('storage', handleStorageEvent);
+  };
+}
+
+function saveLocalCache(state: AppStoreState, broadcast = true): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors in restricted browsing contexts
   }
+  if (broadcast) {
+    broadcastStoreUpdate(state);
+  }
 }
 
 export function saveStore(
   state: AppStoreState,
-  options?: { skipRemoteSync?: boolean }
+  options?: { skipRemoteSync?: boolean; skipBroadcast?: boolean }
 ): void {
-  saveLocalCache(state);
+  saveLocalCache(state, !options?.skipBroadcast);
   if (!options?.skipRemoteSync && mysqlConnected && mysqlBearerToken) {
     scheduleMysqlAutoSync(state);
   }
@@ -298,7 +373,7 @@ export async function fetchStoreFromMysql(
       return { state: localFallback, initialized: false, revision: 0 };
     }
     const merged = mergeRemoteStore(localFallback, res.data);
-    saveLocalCache(merged);
+    saveLocalCache(merged, true);
     return { state: merged, initialized: true, revision: res.revision ?? 1 };
   } catch (err) {
     emitSyncStatus({
@@ -306,6 +381,66 @@ export async function fetchStoreFromMysql(
       lastError: err instanceof Error ? err.message : 'Gagal mengambil data dari MySQL.',
     });
     return null;
+  }
+}
+
+export async function pollMysqlRealtimeSync(
+  localFallback: AppStoreState,
+  preferAdminEndpoint = false
+): Promise<{ changed: boolean; state?: AppStoreState }> {
+  if (!API_BASE_URL || inFlightRealtimePoll || pendingAutoSyncTimer !== null || pendingStateForSync !== null) {
+    return { changed: false };
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { changed: false };
+  }
+  inFlightRealtimePoll = true;
+  try {
+    if (!mysqlConnected) {
+      const health = await checkMysqlHealth();
+      if (!health?.ok) return { changed: false };
+    }
+    const since = currentSyncInfo.revision ?? 0;
+    const res = await apiRequest<{
+      ok: boolean;
+      initialized: boolean;
+      changed: boolean;
+      revision: number;
+      updatedAt?: string;
+      data?: Partial<AppStoreState> | null;
+    }>(`/sync?since=${encodeURIComponent(String(since))}`, { method: 'GET' });
+
+    if (!res.ok) return { changed: false };
+
+    emitSyncStatus({
+      state: 'synced',
+      revision: res.revision ?? since,
+      lastSyncedAt: res.updatedAt ?? currentSyncInfo.lastSyncedAt,
+      lastError: null,
+    });
+
+    if (res.initialized && res.changed && res.data) {
+      let nextData = res.data;
+      if (preferAdminEndpoint && mysqlBearerToken) {
+        const adminRes = await apiRequest<{
+          ok: boolean;
+          revision: number;
+          updatedAt?: string;
+          data?: Partial<AppStoreState> | null;
+        }>('/store/admin', { method: 'GET' }).catch(() => null);
+        if (adminRes?.ok && adminRes.data) {
+          nextData = adminRes.data;
+        }
+      }
+      const merged = mergeRemoteStore(localFallback, nextData);
+      saveLocalCache(merged, true);
+      return { changed: true, state: merged };
+    }
+    return { changed: false };
+  } catch {
+    return { changed: false };
+  } finally {
+    inFlightRealtimePoll = false;
   }
 }
 
@@ -450,6 +585,141 @@ export async function postPublicCancellationToMysql(
     body: JSON.stringify({ bookingCode, reason, customerEmail }),
   });
   return Boolean(res.ok);
+}
+
+export type OfflineMutationItem =
+  | { id: string; kind: 'booking'; payload: CreateBookingPayload; createdAt: string }
+  | {
+      id: string;
+      kind: 'proof';
+      payload: {
+        bookingCode: string;
+        proof: Omit<PaymentProof, 'id' | 'bookingCode' | 'uploadedAt'>;
+      };
+      createdAt: string;
+    }
+  | {
+      id: string;
+      kind: 'cancel';
+      payload: { bookingCode: string; reason: string; customerEmail: string };
+      createdAt: string;
+    }
+  | {
+      id: string;
+      kind: 'contact';
+      payload: { name: string; email: string; phone: string; subject: string; message: string };
+      createdAt: string;
+    };
+
+function readOfflineQueue(): OfflineMutationItem[] {
+  try {
+    const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as OfflineMutationItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeOfflineQueue(items: OfflineMutationItem[]): void {
+  try {
+    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(items.slice(-50)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getOfflineQueueCount(): number {
+  return readOfflineQueue().length;
+}
+
+export function enqueueOfflineMutation(
+  item:
+    | { kind: 'booking'; payload: CreateBookingPayload }
+    | {
+        kind: 'proof';
+        payload: {
+          bookingCode: string;
+          proof: Omit<PaymentProof, 'id' | 'bookingCode' | 'uploadedAt'>;
+        };
+      }
+    | {
+        kind: 'cancel';
+        payload: { bookingCode: string; reason: string; customerEmail: string };
+      }
+    | {
+        kind: 'contact';
+        payload: { name: string; email: string; phone: string; subject: string; message: string };
+      }
+): void {
+  if (!API_BASE_URL) return;
+  const existing = readOfflineQueue();
+  if (
+    item.kind === 'booking' &&
+    item.payload.code &&
+    existing.some((q) => q.kind === 'booking' && q.payload.code === item.payload.code)
+  ) {
+    return;
+  }
+  const entry: OfflineMutationItem = {
+    ...item,
+    id: `${item.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: new Date().toISOString(),
+  } as OfflineMutationItem;
+  writeOfflineQueue([...existing, entry]);
+}
+
+export async function flushOfflineQueue(): Promise<{ flushed: number; remaining: number }> {
+  if (!API_BASE_URL || inFlightQueueFlush) {
+    return { flushed: 0, remaining: readOfflineQueue().length };
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { flushed: 0, remaining: readOfflineQueue().length };
+  }
+  const queue = readOfflineQueue();
+  if (queue.length === 0) return { flushed: 0, remaining: 0 };
+
+  inFlightQueueFlush = true;
+  let flushed = 0;
+  const remaining: OfflineMutationItem[] = [];
+  try {
+    if (!mysqlConnected) {
+      const health = await checkMysqlHealth();
+      if (!health?.ok) return { flushed: 0, remaining: queue.length };
+    }
+    for (const item of queue) {
+      try {
+        if (item.kind === 'booking') {
+          const res = await postPublicBookingToMysql(item.payload);
+          if (res?.ok) flushed += 1;
+          else remaining.push(item);
+        } else if (item.kind === 'proof') {
+          const ok = await postPublicPaymentProofToMysql(item.payload.bookingCode, item.payload.proof);
+          if (ok) flushed += 1;
+          else remaining.push(item);
+        } else if (item.kind === 'cancel') {
+          const ok = await postPublicCancellationToMysql(
+            item.payload.bookingCode,
+            item.payload.reason,
+            item.payload.customerEmail
+          );
+          if (ok) flushed += 1;
+          else remaining.push(item);
+        } else if (item.kind === 'contact') {
+          const ok = await postPublicContactToMysql(item.payload);
+          if (ok) flushed += 1;
+          else remaining.push(item);
+        }
+      } catch {
+        remaining.push(item);
+      }
+    }
+    writeOfflineQueue(remaining);
+    return { flushed, remaining: remaining.length };
+  } finally {
+    inFlightQueueFlush = false;
+  }
 }
 
 export interface CreateBookingPayload {

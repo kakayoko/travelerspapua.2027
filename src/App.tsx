@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type {
   AppRoute,
   Article,
@@ -16,16 +16,20 @@ import type {
   UserRole,
 } from './types';
 import {
+  API_BASE_URL,
   attachPaymentProofInStore,
   checkMysqlHealth,
   createAuditLog,
   createBookingInStore,
+  enqueueOfflineMutation,
   fetchStoreFromMysql,
   flushMysqlAutoSync,
+  flushOfflineQueue,
   getMysqlSyncStatus,
   isMysqlConnected,
   loadStore,
   logoutFromMysql,
+  pollMysqlRealtimeSync,
   postPublicBookingToMysql,
   postPublicCancellationToMysql,
   postPublicContactToMysql,
@@ -35,6 +39,7 @@ import {
   reviewPaymentInStore,
   saveStore,
   subscribeMysqlSyncStatus,
+  subscribeRealtimeStoreChanges,
   updateBookingStatusInStore,
   type AppStoreState,
   type MysqlSyncStatusInfo,
@@ -61,12 +66,15 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { MobileBottomTabBar } from './components/MobileBottomTabBar';
 import { FloatingPillDock } from './components/FloatingPillDock';
 import { OfflineIndicator, PWAInstallAutoPopup } from './components/PWAComponents';
+import { UnderwaterParallaxBg } from './components/UnderwaterParallaxBg';
 import { scrollToTopImmediate, useLenisSmoothScroll } from './hooks/useSmoothScroll';
+import { usePWAUpdateCheck } from './hooks/usePWA';
 
 const SESSION_KEY = 'travelerspapua_session_v2';
 
 export default function App() {
   useLenisSmoothScroll();
+  usePWAUpdateCheck(30000);
   const [store, setStore] = useState<AppStoreState>(() => loadStore());
   const [lang, setLang] = useState<Language>('id');
   const [route, setRoute] = useState<AppRoute>({ page: 'home' });
@@ -82,35 +90,90 @@ export default function App() {
     }
   });
 
+  const storeRef = useRef(store);
+  const currentUserRef = useRef(currentUser);
+
+  useEffect(() => {
+    storeRef.current = store;
+  }, [store]);
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
 
   useEffect(() => {
-    const unsubscribe = subscribeMysqlSyncStatus(setMysqlStatus);
+    const unsubscribeMysql = subscribeMysqlSyncStatus(setMysqlStatus);
+    const unsubscribeRealtime = subscribeRealtimeStoreChanges((remoteState) => {
+      setStore(remoteState);
+    });
     let active = true;
+
+    const runRealtimeSync = async (flushQueueFirst = false) => {
+      if (!active || !API_BASE_URL) return;
+      if (flushQueueFirst) {
+        await flushOfflineQueue();
+      }
+      const preferAdmin = Boolean(
+        currentUserRef.current && canAccessSuperAdminCMS(currentUserRef.current.role)
+      );
+      const synced = await pollMysqlRealtimeSync(storeRef.current, preferAdmin);
+      if (active && synced.changed && synced.state) {
+        setStore(synced.state);
+      }
+    };
 
     const bootstrapMysql = async () => {
       const health = await checkMysqlHealth();
       if (!active || !health?.ok) return;
-      const remote = await fetchStoreFromMysql(loadStore(), false);
+      await flushOfflineQueue();
+      const preferAdmin = Boolean(
+        currentUserRef.current && canAccessSuperAdminCMS(currentUserRef.current.role)
+      );
+      const remote = await fetchStoreFromMysql(loadStore(), preferAdmin);
       if (active && remote?.initialized) {
         setStore(remote.state);
       }
     };
     void bootstrapMysql();
 
+    const syncInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void runRealtimeSync(false);
+      }
+    }, 6000);
+
     const handleBeforeUnload = () => flushMysqlAutoSync();
     const handleVisibility = () => {
-      if (document.visibilityState === 'hidden') flushMysqlAutoSync();
+      if (document.visibilityState === 'hidden') {
+        flushMysqlAutoSync();
+      } else {
+        void runRealtimeSync(true);
+      }
     };
+    const handleFocus = () => {
+      void runRealtimeSync(true);
+    };
+    const handleOnline = () => {
+      void runRealtimeSync(true);
+    };
+
     window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('online', handleOnline);
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       active = false;
-      unsubscribe();
+      window.clearInterval(syncInterval);
+      unsubscribeMysql();
+      unsubscribeRealtime();
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('online', handleOnline);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
@@ -248,12 +311,27 @@ export default function App() {
       return { ok: false, error: res.error };
     }
     setStore(res.state);
-    if (isMysqlConnected()) {
-      void postPublicBookingToMysql({
-        ...payload,
-        code: res.booking.code,
-        customerId: activeUser.id,
-      }).catch(() => undefined);
+    const bookingSyncPayload = {
+      ...payload,
+      code: res.booking.code,
+      customerId: activeUser.id,
+    };
+    if (API_BASE_URL) {
+      if (isMysqlConnected()) {
+        void postPublicBookingToMysql(bookingSyncPayload)
+          .then((ok) => {
+            if (!ok) {
+              enqueueOfflineMutation({ kind: 'booking', payload: bookingSyncPayload });
+            } else {
+              void pollMysqlRealtimeSync(res.state, false);
+            }
+          })
+          .catch(() => {
+            enqueueOfflineMutation({ kind: 'booking', payload: bookingSyncPayload });
+          });
+      } else {
+        enqueueOfflineMutation({ kind: 'booking', payload: bookingSyncPayload });
+      }
     }
     showToast(
       lang === 'id'
@@ -274,8 +352,17 @@ export default function App() {
       currentUser?.name ?? 'Pelanggan'
     );
     setStore(next);
-    if (isMysqlConnected()) {
-      void postPublicPaymentProofToMysql(bookingCode, proof).catch(() => undefined);
+    if (API_BASE_URL) {
+      if (isMysqlConnected()) {
+        void postPublicPaymentProofToMysql(bookingCode, proof)
+          .then((ok) => {
+            if (!ok) enqueueOfflineMutation({ kind: 'proof', payload: { bookingCode, proof } });
+            else void pollMysqlRealtimeSync(next, false);
+          })
+          .catch(() => enqueueOfflineMutation({ kind: 'proof', payload: { bookingCode, proof } }));
+      } else {
+        enqueueOfflineMutation({ kind: 'proof', payload: { bookingCode, proof } });
+      }
     }
     showToast(
       lang === 'id'
@@ -288,10 +375,18 @@ export default function App() {
     if (!currentUser) return;
     const next = requestCancellationInStore(store, bookingCode, reason, currentUser);
     setStore(next);
-    if (isMysqlConnected()) {
-      void postPublicCancellationToMysql(bookingCode, reason, currentUser.email).catch(
-        () => undefined
-      );
+    if (API_BASE_URL) {
+      const cancelPayload = { bookingCode, reason, customerEmail: currentUser.email };
+      if (isMysqlConnected()) {
+        void postPublicCancellationToMysql(bookingCode, reason, currentUser.email)
+          .then((ok) => {
+            if (!ok) enqueueOfflineMutation({ kind: 'cancel', payload: cancelPayload });
+            else void pollMysqlRealtimeSync(next, false);
+          })
+          .catch(() => enqueueOfflineMutation({ kind: 'cancel', payload: cancelPayload }));
+      } else {
+        enqueueOfflineMutation({ kind: 'cancel', payload: cancelPayload });
+      }
     }
     showToast(
       lang === 'id'
@@ -936,8 +1031,17 @@ export default function App() {
     };
     setStore(next);
     saveStore(next);
-    if (isMysqlConnected()) {
-      void postPublicContactToMysql(payload).catch(() => undefined);
+    if (API_BASE_URL) {
+      if (isMysqlConnected()) {
+        void postPublicContactToMysql(payload)
+          .then((ok) => {
+            if (!ok) enqueueOfflineMutation({ kind: 'contact', payload });
+            else void pollMysqlRealtimeSync(next, false);
+          })
+          .catch(() => enqueueOfflineMutation({ kind: 'contact', payload }));
+      } else {
+        enqueueOfflineMutation({ kind: 'contact', payload });
+      }
     }
   };
 
@@ -1238,7 +1342,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5FAFF] text-[#0B2D48]">
+    <div className="relative isolate min-h-screen flex flex-col text-[#0B2D48]">
+      <UnderwaterParallaxBg />
+
       <Header
         route={route}
         lang={lang}
@@ -1249,7 +1355,15 @@ export default function App() {
         onOpenAuth={() => setAuthOpen(true)}
       />
 
-      <main className="flex-1">{renderPage()}</main>
+      <main className="flex-1">
+        {route.page === 'home' ? (
+          renderPage()
+        ) : (
+          <div className="bg-[#F5FAFF]/92 backdrop-blur-[2px] min-h-[calc(100vh-140px)]">
+            {renderPage()}
+          </div>
+        )}
+      </main>
 
       <Footer
         lang={lang}

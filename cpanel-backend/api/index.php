@@ -461,6 +461,45 @@ if ($method === 'GET' && $path === '/health') {
     ]);
 }
 
+// ---- 1B. REAL-TIME DELTA SYNC (WEB <-> INSTALLED PWA MOBILE APP) ----
+if ($method === 'GET' && $path === '/sync') {
+    $since = isset($_GET['since']) ? max(0, (int)$_GET['since']) : 0;
+    $snap = loadSnapshotRow($pdo, false);
+    if (!$snap) {
+        respond(200, [
+            'ok' => true,
+            'initialized' => false,
+            'changed' => false,
+            'revision' => 0,
+            'serverTime' => gmdate('c'),
+        ]);
+    }
+    $currentRev = (int)($snap['revision'] ?? 0);
+    if ($currentRev <= $since) {
+        respond(200, [
+            'ok' => true,
+            'initialized' => true,
+            'changed' => false,
+            'revision' => $currentRev,
+            'updatedAt' => $snap['updatedAt'] ?? null,
+            'serverTime' => gmdate('c'),
+        ]);
+    }
+    $user = getAuthenticatedUser($pdo);
+    $isAdmin = $user && in_array($user['role'] ?? '', ['admin', 'super_admin'], true);
+    respond(200, [
+        'ok' => true,
+        'initialized' => true,
+        'changed' => true,
+        'revision' => $currentRev,
+        'updatedAt' => $snap['updatedAt'] ?? null,
+        'serverTime' => gmdate('c'),
+        'data' => $isAdmin
+            ? sanitizeStoreForAdmin($snap['store'])
+            : sanitizeStoreForPublic($snap['store']),
+    ]);
+}
+
 // ---- 2. AUTH: CHECK SESSION / FIRST-RUN STATUS ----
 if ($method === 'GET' && $path === '/auth/me') {
     $user = getAuthenticatedUser($pdo);

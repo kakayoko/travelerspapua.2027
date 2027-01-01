@@ -58,7 +58,7 @@ export function Footer({ lang, settings, onNavigate }: FooterProps) {
         />
         <svg
           viewBox="0 0 1440 48"
-          className="relative z-10 w-full h-6 sm:h-8 block -mb-px text-[#F5FAFF]"
+          className="relative z-10 w-full h-5 sm:h-7 block -mb-px text-[#021221]/65"
           preserveAspectRatio="none"
           aria-hidden="true"
         >
