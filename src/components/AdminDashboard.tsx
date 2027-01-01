@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   Briefcase,
@@ -10,11 +10,15 @@ import {
   Download,
   FileText,
   LayoutDashboard,
+  Mail,
   MapPin,
   Palette,
   Percent,
+  Save,
   Search,
   Settings,
+  Tags,
+  Trash2,
   Users,
   Wallet,
   X,
@@ -26,6 +30,7 @@ import type {
   Booking,
   BookingStatus,
   Commission,
+  ContactSubmission,
   Destination,
   FaqItem,
   Language,
@@ -33,6 +38,7 @@ import type {
   OperatorStatus,
   PlatformSettings,
   TourPackage,
+  TripCategory,
   User,
   UserRole,
 } from '../types';
@@ -43,14 +49,17 @@ import {
   PAYMENT_STATUS_LABELS,
   TRANSLATIONS,
 } from '../i18n/translations';
-import { formatRupiah, generateCsvContent } from '../utils/booking';
+import { DEFAULT_USD_RATE, formatRupiah, generateCsvContent } from '../utils/booking';
 import { canAccessSuperAdminCMS } from '../utils/cms';
 import { BookingStatusDonut, RevenueBarChart } from './AdminCharts';
 import { DashboardShell, SemanticStatus, StatCard, type DashboardNavItem } from './DashboardShell';
-import { BankAccountsPanel, BrandingCmsPanel, UsersManagerPanel } from './SuperAdminCMS';
+import { BankAccountsPanel, BrandingCmsPanel, PagesCmsPanel, UsersManagerPanel } from './SuperAdminCMS';
 import {
+  CategoriesManagerPanel,
   ContentManagerPanel,
   DestinationsManagerPanel,
+  InquiriesManagerPanel,
+  OperatorsCmsPanel,
   PackagesManagerPanel,
 } from './SuperAdminCatalogCMS';
 
@@ -59,18 +68,25 @@ interface AdminDashboardProps {
   user: User;
   users: User[];
   destinations: Destination[];
+  tripCategories: TripCategory[];
   bookings: Booking[];
   packages: TourPackage[];
   operators: Operator[];
   commissions: Commission[];
   articles: Article[];
   faqs: FaqItem[];
+  contactSubmissions: ContactSubmission[];
   auditLogs: AuditLog[];
   settings: PlatformSettings;
   onReviewPayment: (bookingCode: string, decision: 'approve' | 'reject', note: string) => void;
   onUpdateBookingStatus: (bookingCode: string, status: BookingStatus, note?: string) => void;
+  onDeleteBooking: (bookingCode: string) => void;
   onUpdateOperatorStatus: (operatorId: number, status: OperatorStatus) => void;
+  onSaveOperator: (op: Operator, isNew: boolean) => void;
+  onDeleteOperator: (id: number) => void;
   onUpdateSettings: (next: PlatformSettings, logDetail?: string) => void;
+  onSaveCategory: (cat: TripCategory, isNew: boolean) => void;
+  onDeleteCategory: (id: number) => void;
   onSaveDestination: (dest: Destination, isNew: boolean) => void;
   onDeleteDestination: (id: number) => void;
   onSavePackage: (pkg: TourPackage, isNew: boolean) => void;
@@ -79,9 +95,13 @@ interface AdminDashboardProps {
   onDeleteArticle: (id: number) => void;
   onSaveFaq: (faq: FaqItem, isNew: boolean) => void;
   onDeleteFaq: (id: number) => void;
+  onDeleteContactSubmission: (id: number) => void;
   onCreateUser: (payload: Omit<User, 'id' | 'createdAt' | 'avatarInitials'>) => void;
+  onUpdateUser: (user: User) => void;
   onUpdateUserRole: (userId: number, role: UserRole) => void;
   onDeleteUser: (userId: number) => void;
+  onDeleteAuditLog: (id: number) => void;
+  onClearAuditLogs: () => void;
   onViewSite: () => void;
   onLogout: () => void;
 }
@@ -93,9 +113,13 @@ type AdminTab =
   | 'operators'
   | 'commissions'
   | 'cms_branding'
+  | 'cms_pages'
+  | 'cms_categories'
   | 'cms_destinations'
   | 'cms_packages'
   | 'cms_content'
+  | 'cms_operators'
+  | 'cms_inquiries'
   | 'cms_users'
   | 'settings'
   | 'audit';
@@ -105,18 +129,25 @@ export function AdminDashboard({
   user,
   users,
   destinations,
+  tripCategories,
   bookings,
   packages,
   operators,
   commissions,
   articles,
   faqs,
+  contactSubmissions,
   auditLogs,
   settings,
   onReviewPayment,
   onUpdateBookingStatus,
+  onDeleteBooking,
   onUpdateOperatorStatus,
+  onSaveOperator,
+  onDeleteOperator,
   onUpdateSettings,
+  onSaveCategory,
+  onDeleteCategory,
   onSaveDestination,
   onDeleteDestination,
   onSavePackage,
@@ -125,9 +156,13 @@ export function AdminDashboard({
   onDeleteArticle,
   onSaveFaq,
   onDeleteFaq,
+  onDeleteContactSubmission,
   onCreateUser,
+  onUpdateUser,
   onUpdateUserRole,
   onDeleteUser,
+  onDeleteAuditLog,
+  onClearAuditLogs,
   onViewSite,
   onLogout,
 }: AdminDashboardProps) {
@@ -148,7 +183,28 @@ export function AdminDashboard({
   const [addressInput, setAddressInput] = useState(settings.address);
   const [igInput, setIgInput] = useState(settings.instagramHandle);
   const [deadlineInput, setDeadlineInput] = useState(String(settings.paymentDeadlineHours));
+  const [usdRateInput, setUsdRateInput] = useState(
+    String(settings.usdExchangeRate || DEFAULT_USD_RATE)
+  );
   const [settingsSaved, setSettingsSaved] = useState(false);
+
+  useEffect(() => {
+    setCommissionRateInput(String(settings.defaultCommissionRatePercent));
+    setWaInput(settings.whatsappNumber);
+    setEmailInput(settings.supportEmail);
+    setAddressInput(settings.address);
+    setIgInput(settings.instagramHandle);
+    setDeadlineInput(String(settings.paymentDeadlineHours));
+    setUsdRateInput(String(settings.usdExchangeRate || DEFAULT_USD_RATE));
+  }, [
+    settings.defaultCommissionRatePercent,
+    settings.whatsappNumber,
+    settings.supportEmail,
+    settings.address,
+    settings.instagramHandle,
+    settings.paymentDeadlineHours,
+    settings.usdExchangeRate,
+  ]);
 
   const pendingPayments = bookings.filter((b) => b.paymentStatus === 'proof_uploaded');
   const pendingOperators = operators.filter((o) => o.status === 'pending');
@@ -203,8 +259,20 @@ export function AdminDashboard({
       ? ([
           {
             id: 'cms_branding',
-            label: lang === 'id' ? 'Logo & Konten Web' : 'Logo & Site CMS',
+            label: lang === 'id' ? 'Logo & Beranda' : 'Logo & Hero CMS',
             icon: Palette,
+            group: 'CMS SUPER ADMIN',
+          },
+          {
+            id: 'cms_pages',
+            label: lang === 'id' ? 'Halaman & Kebijakan' : 'Pages & Policies',
+            icon: FileText,
+            group: 'CMS SUPER ADMIN',
+          },
+          {
+            id: 'cms_categories',
+            label: lang === 'id' ? 'Kategori Trip' : 'Trip Categories',
+            icon: Tags,
             group: 'CMS SUPER ADMIN',
           },
           {
@@ -215,7 +283,7 @@ export function AdminDashboard({
           },
           {
             id: 'cms_packages',
-            label: lang === 'id' ? 'Kelola Paket Trip' : 'Trip Packages',
+            label: lang === 'id' ? 'Paket & Galeri Trip' : 'Packages & Gallery',
             icon: Briefcase,
             group: 'CMS SUPER ADMIN',
           },
@@ -223,6 +291,19 @@ export function AdminDashboard({
             id: 'cms_content',
             label: lang === 'id' ? 'Artikel & FAQ' : 'Articles & FAQ',
             icon: FileText,
+            group: 'CMS SUPER ADMIN',
+          },
+          {
+            id: 'cms_operators',
+            label: lang === 'id' ? 'Kelola Operator' : 'Operators CMS',
+            icon: Building2,
+            group: 'CMS SUPER ADMIN',
+          },
+          {
+            id: 'cms_inquiries',
+            label: lang === 'id' ? 'Pesan Masuk' : 'Inquiries',
+            icon: Mail,
+            badge: contactSubmissions.length || undefined,
             group: 'CMS SUPER ADMIN',
           },
           {
@@ -359,11 +440,12 @@ export function AdminDashboard({
                 </h2>
                 <SemanticStatus label={lang === 'id' ? 'Edit Live' : 'Live Edit'} tone="info" />
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 {[
-                  { tab: 'cms_branding' as const, label: lang === 'id' ? 'Ganti Logo & Hero' : 'Logo & Hero', icon: Palette },
+                  { tab: 'cms_branding' as const, label: lang === 'id' ? 'Logo & Hero' : 'Logo & Hero', icon: Palette },
+                  { tab: 'cms_categories' as const, label: `${tripCategories.length} ${lang === 'id' ? 'Kategori' : 'Categories'}`, icon: Tags },
                   { tab: 'cms_destinations' as const, label: `${destinations.length} ${lang === 'id' ? 'Destinasi' : 'Cities'}`, icon: MapPin },
-                  { tab: 'cms_packages' as const, label: `${packages.length} ${lang === 'id' ? 'Paket Trip' : 'Packages'}`, icon: Briefcase },
+                  { tab: 'cms_packages' as const, label: `${packages.length} ${lang === 'id' ? 'Paket & Galeri' : 'Packages'}`, icon: Briefcase },
                   { tab: 'cms_users' as const, label: `${users.length} ${lang === 'id' ? 'Pengguna' : 'Users'}`, icon: Users },
                 ].map((quick) => {
                   const Icon = quick.icon;
@@ -567,15 +649,27 @@ export function AdminDashboard({
                       {PAYMENT_STATUS_LABELS[b.paymentStatus][lang]}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      {b.bookingStatus === 'refund_pending' && (
-                        <button
-                          type="button"
-                          onClick={() => onUpdateBookingStatus(b.code, 'refunded', 'Refund diproses admin.')}
-                          className="h-7 px-3 rounded-lg bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer"
-                        >
-                          {lang === 'id' ? 'Tandai Refund' : 'Mark Refunded'}
-                        </button>
-                      )}
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {b.bookingStatus === 'refund_pending' && (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateBookingStatus(b.code, 'refunded', 'Refund diproses admin.')}
+                            className="h-7 px-3 rounded-lg bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer"
+                          >
+                            {lang === 'id' ? 'Tandai Refund' : 'Mark Refunded'}
+                          </button>
+                        )}
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteBooking(b.code)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            aria-label={`Hapus booking ${b.code}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -704,10 +798,26 @@ export function AdminDashboard({
           onSaveSettings={(next, logDetail) => onUpdateSettings(next, logDetail)}
         />
       )}
+      {isSuperAdmin && tab === 'cms_pages' && (
+        <PagesCmsPanel
+          lang={lang}
+          settings={settings}
+          onSaveSettings={(next, logDetail) => onUpdateSettings(next, logDetail)}
+        />
+      )}
+      {isSuperAdmin && tab === 'cms_categories' && (
+        <CategoriesManagerPanel
+          lang={lang}
+          categories={tripCategories}
+          onSaveCategory={onSaveCategory}
+          onDeleteCategory={onDeleteCategory}
+        />
+      )}
       {isSuperAdmin && tab === 'cms_destinations' && (
         <DestinationsManagerPanel
           lang={lang}
           destinations={destinations}
+          categories={tripCategories}
           onSaveDestination={onSaveDestination}
           onDeleteDestination={onDeleteDestination}
         />
@@ -718,6 +828,8 @@ export function AdminDashboard({
           packages={packages}
           destinations={destinations}
           operators={operators}
+          categories={tripCategories}
+          usdExchangeRate={settings.usdExchangeRate}
           onSavePackage={onSavePackage}
           onDeletePackage={onDeletePackage}
         />
@@ -733,12 +845,28 @@ export function AdminDashboard({
           onDeleteFaq={onDeleteFaq}
         />
       )}
+      {isSuperAdmin && tab === 'cms_operators' && (
+        <OperatorsCmsPanel
+          lang={lang}
+          operators={operators}
+          onSaveOperator={onSaveOperator}
+          onDeleteOperator={onDeleteOperator}
+        />
+      )}
+      {isSuperAdmin && tab === 'cms_inquiries' && (
+        <InquiriesManagerPanel
+          lang={lang}
+          submissions={contactSubmissions}
+          onDeleteSubmission={onDeleteContactSubmission}
+        />
+      )}
       {isSuperAdmin && tab === 'cms_users' && (
         <UsersManagerPanel
           lang={lang}
           actor={user}
           users={users}
           onCreateUser={onCreateUser}
+          onUpdateUser={onUpdateUser}
           onUpdateUserRole={onUpdateUserRole}
           onDeleteUser={onDeleteUser}
         />
@@ -758,6 +886,7 @@ export function AdminDashboard({
                   address: addressInput.trim() || settings.address,
                   instagramHandle: igInput.trim().replace(/^@/, '') || settings.instagramHandle,
                   paymentDeadlineHours: Math.max(1, Number(deadlineInput) || 24),
+                  usdExchangeRate: Math.max(1000, Number(usdRateInput) || DEFAULT_USD_RATE),
                   defaultCommissionRatePercent: Math.max(
                     0,
                     Math.min(50, Number(commissionRateInput) || 5)
@@ -830,6 +959,19 @@ export function AdminDashboard({
               </label>
               <label className="block">
                 <span className="block text-xs font-bold text-slate-700 mb-1">
+                  {lang === 'id' ? 'Kurs Dollar (IDR per $1 USD)' : 'USD Exchange Rate (IDR per $1)'}
+                </span>
+                <input
+                  type="number"
+                  min={1000}
+                  step={100}
+                  value={usdRateInput}
+                  onChange={(e) => setUsdRateInput(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm tabular-nums"
+                />
+              </label>
+              <label className="block">
+                <span className="block text-xs font-bold text-slate-700 mb-1">
                   {lang === 'id' ? 'Alamat Kantor' : 'Office Address'}
                 </span>
                 <input
@@ -845,9 +987,10 @@ export function AdminDashboard({
               </span>
               <button
                 type="submit"
-                className="h-9 px-5 rounded-xl bg-[#0066CC] text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-9 px-5 rounded-xl bg-[#0066CC] hover:bg-[#0052A3] text-white text-xs font-bold cursor-pointer"
               >
-                {t.common.save}
+                <Save className="w-3.5 h-3.5" />
+                <span>{lang === 'id' ? 'Simpan / Update Pengaturan' : 'Save / Update Settings'}</span>
               </button>
             </div>
           </form>
@@ -869,31 +1012,68 @@ export function AdminDashboard({
 
       {/* AUDIT LOG */}
       {tab === 'audit' && (
-        <div className="bg-white rounded-2xl border border-slate-200/85 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
-              <tr>
-                <th className="py-3 px-4 font-bold">{lang === 'id' ? 'Waktu (UTC)' : 'Time (UTC)'}</th>
-                <th className="py-3 px-4 font-bold">{lang === 'id' ? 'Aktor' : 'Actor'}</th>
-                <th className="py-3 px-4 font-bold">{lang === 'id' ? 'Aksi' : 'Action'}</th>
-                <th className="py-3 px-4 font-bold">{lang === 'id' ? 'Referensi' : 'Ref'}</th>
-                <th className="py-3 px-4 font-bold">{lang === 'id' ? 'Detail' : 'Detail'}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {auditLogs.map((l) => (
-                <tr key={l.id} className="hover:bg-slate-50/70">
-                  <td className="py-3 px-4 tabular-nums whitespace-nowrap text-slate-500">
-                    {l.createdAt.slice(0, 19).replace('T', ' ')}
-                  </td>
-                  <td className="py-3 px-4 font-semibold text-[#0B2D48]">{l.actorName}</td>
-                  <td className="py-3 px-4 font-mono text-[#0066CC]">{l.action}</td>
-                  <td className="py-3 px-4 font-mono">{l.entityRef}</td>
-                  <td className="py-3 px-4 text-slate-600">{l.detail}</td>
+        <div className="space-y-3">
+          {isSuperAdmin && auditLogs.length > 0 && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={onClearAuditLogs}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{lang === 'id' ? 'Bersihkan Semua Log' : 'Clear All Logs'}</span>
+              </button>
+            </div>
+          )}
+          <div className="bg-white rounded-2xl border border-slate-200/85 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                <tr>
+                  <th className="py-3 px-4 font-bold">{lang === 'id' ? 'Waktu (UTC)' : 'Time (UTC)'}</th>
+                  <th className="py-3 px-4 font-bold">{lang === 'id' ? 'Aktor' : 'Actor'}</th>
+                  <th className="py-3 px-4 font-bold">{lang === 'id' ? 'Aksi' : 'Action'}</th>
+                  <th className="py-3 px-4 font-bold">{lang === 'id' ? 'Referensi' : 'Ref'}</th>
+                  <th className="py-3 px-4 font-bold">{lang === 'id' ? 'Detail' : 'Detail'}</th>
+                  {isSuperAdmin && (
+                    <th className="py-3 px-4 font-bold text-right">{lang === 'id' ? 'Hapus' : 'Delete'}</th>
+                  )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={isSuperAdmin ? 6 : 5} className="py-10 text-center text-slate-400">
+                      {lang === 'id' ? 'Belum ada catatan aktivitas.' : 'No audit logs.'}
+                    </td>
+                  </tr>
+                ) : (
+                  auditLogs.map((l) => (
+                    <tr key={l.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 tabular-nums whitespace-nowrap text-slate-500">
+                        {l.createdAt.slice(0, 19).replace('T', ' ')}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-[#0B2D48]">{l.actorName}</td>
+                      <td className="py-3 px-4 font-mono text-[#0066CC]">{l.action}</td>
+                      <td className="py-3 px-4 font-mono">{l.entityRef}</td>
+                      <td className="py-3 px-4 text-slate-600">{l.detail}</td>
+                      {isSuperAdmin && (
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => onDeleteAuditLog(l.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            aria-label={`Hapus log ${l.action} ${l.entityRef}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

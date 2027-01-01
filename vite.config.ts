@@ -18,7 +18,7 @@ export default defineConfig(() => {
           name: 'TravelersPapua — Explore the Extraordinary',
           short_name: 'TravelPapua',
           description:
-            'Marketplace perjalanan, open trip, private trip, dan sewa speedboat seluruh wilayah Papua.',
+            'TravelersPapua di Sorong, Papua Barat Daya: Group, Underwater, Culture, Trekking & Wildlife Tours.',
           theme_color: '#0066CC',
           background_color: '#F5FAFF',
           display: 'standalone',

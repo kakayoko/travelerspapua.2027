@@ -2,7 +2,24 @@ export type Language = 'id' | 'en';
 
 export type UserRole = 'customer' | 'operator' | 'admin' | 'super_admin';
 
-export type TripType = 'open_trip' | 'private_trip';
+export type TripType =
+  | 'group_tours'
+  | 'underwater_tours'
+  | 'culture_tours'
+  | 'trekking_tours'
+  | 'wildlife_nature_tours'
+  | (string & {});
+
+export interface TripCategory {
+  id: number;
+  slug: string;
+  group: 'trip_type' | 'destination_theme';
+  name: BilingualText;
+  description: BilingualText;
+  imageUrl: string | null;
+  active: boolean;
+  sortOrder: number;
+}
 
 export type BookingStatus =
   | 'draft'
@@ -63,7 +80,7 @@ export interface Destination {
   provinceId: string;
   provinceName: string;
   regency: string;
-  category: 'marine' | 'highland' | 'culture' | 'wildlife' | 'island';
+  category: 'marine' | 'highland' | 'culture' | 'wildlife' | 'island' | (string & {});
   durationHint: string;
   priceFrom: number;
   description: BilingualText;
@@ -125,6 +142,7 @@ export interface TourPackage {
   durationDays: number;
   durationNights: number;
   pricePerPax: number;
+  priceUsdOverride?: number;
   serviceFeePerPax: number;
   discountPerPax: number;
   minGuests: number;
@@ -136,6 +154,7 @@ export interface TourPackage {
   exclusions: BilingualText[];
   imageUrl: string | null;
   imageFallbackTheme: 'wamena' | 'ocean' | 'forest' | 'coast';
+  gallery?: string[];
   featured: boolean;
   published: boolean;
   schedules: PackageSchedule[];
@@ -247,9 +266,11 @@ export interface AuditLog {
     | 'commission'
     | 'settings'
     | 'destination'
+    | 'category'
     | 'article'
     | 'faq'
     | 'user'
+    | 'contact'
     | 'cms';
   entityRef: string;
   detail: string;
@@ -277,6 +298,26 @@ export interface CtaBannerSettings {
   sub: BilingualText;
 }
 
+export interface AboutCardSetting {
+  id: string;
+  title: BilingualText;
+  description: BilingualText;
+}
+
+export interface AboutPageSettings {
+  kicker: BilingualText;
+  title: BilingualText;
+  body: BilingualText;
+  heroImageUrl?: string | null;
+  cards: AboutCardSetting[];
+}
+
+export interface PoliciesContentSettings {
+  terms: BilingualText;
+  privacy: BilingualText;
+  cancellation: BilingualText;
+}
+
 export interface PlatformSettings {
   platformName: string;
   logoUrl?: string | null;
@@ -284,12 +325,15 @@ export interface PlatformSettings {
   footerImageUrl?: string | null;
   heroContent?: HeroContentSettings;
   ctaBanner?: CtaBannerSettings;
+  aboutPage?: AboutPageSettings;
+  policiesContent?: PoliciesContentSettings;
   whatsappNumber: string;
   supportEmail: string;
   address: string;
   instagramHandle: string;
   defaultCommissionRatePercent: number;
   paymentDeadlineHours: number;
+  usdExchangeRate?: number;
   defaultCancellationPolicy: BilingualText;
   bankAccounts: BankAccountSetting[];
 }
@@ -310,7 +354,6 @@ export type AppRoute =
   | { page: 'destination-detail'; slug: string }
   | { page: 'packages'; tripType?: TripType | 'all'; destinationSlug?: string; date?: string; query?: string }
   | { page: 'package-detail'; slug: string }
-  | { page: 'speedboat' }
   | { page: 'about' }
   | { page: 'blog'; slug?: string }
   | { page: 'faq' }

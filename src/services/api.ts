@@ -11,6 +11,7 @@ import type {
   PaymentProof,
   PlatformSettings,
   TourPackage,
+  TripCategory,
   User,
 } from '../types';
 import {
@@ -23,6 +24,7 @@ import {
   SEED_OPERATORS,
   SEED_PACKAGES,
   SEED_SETTINGS,
+  SEED_TRIP_CATEGORIES,
   SEED_USERS,
 } from '../data/seedData';
 import {
@@ -36,11 +38,12 @@ import { mergeSettingsWithDefaults } from '../utils/cms';
 export const API_BASE_URL: string = (import.meta.env?.VITE_API_BASE_URL as string | undefined) || '';
 export const IS_DEMO_MODE = !API_BASE_URL;
 
-const STORAGE_KEY = 'travelerspapua_store_v3';
+const STORAGE_KEY = 'travelerspapua_store_v4';
 
 export interface AppStoreState {
   users: User[];
   destinations: Destination[];
+  tripCategories: TripCategory[];
   operators: Operator[];
   packages: TourPackage[];
   bookings: Booking[];
@@ -56,6 +59,7 @@ function getInitialState(): AppStoreState {
   return {
     users: structuredClone(SEED_USERS),
     destinations: structuredClone(SEED_DESTINATIONS),
+    tripCategories: structuredClone(SEED_TRIP_CATEGORIES),
     operators: structuredClone(SEED_OPERATORS),
     packages: structuredClone(SEED_PACKAGES),
     bookings: structuredClone(SEED_BOOKINGS),
@@ -74,21 +78,23 @@ export function loadStore(): AppStoreState {
     if (!raw) return getInitialState();
     const parsed = JSON.parse(raw) as Partial<AppStoreState>;
     const initial = getInitialState();
-    const mergedPackages = parsed.packages?.length
-      ? [
-          ...parsed.packages,
-          ...initial.packages.filter((sp) => !parsed.packages!.some((pp) => pp.id === sp.id)),
-        ]
-      : initial.packages;
     return {
       ...initial,
       ...parsed,
-      destinations: parsed.destinations?.length ? parsed.destinations : initial.destinations,
-      packages: mergedPackages,
-      operators: parsed.operators?.length ? parsed.operators : initial.operators,
+      destinations: Array.isArray(parsed.destinations)
+        ? parsed.destinations
+        : initial.destinations,
+      tripCategories: Array.isArray(parsed.tripCategories)
+        ? parsed.tripCategories
+        : initial.tripCategories,
+      packages: Array.isArray(parsed.packages) ? parsed.packages : initial.packages,
+      operators: Array.isArray(parsed.operators) ? parsed.operators : initial.operators,
       articles: Array.isArray(parsed.articles) ? parsed.articles : initial.articles,
       faqs: Array.isArray(parsed.faqs) ? parsed.faqs : initial.faqs,
       users: parsed.users?.length ? parsed.users : initial.users,
+      contactSubmissions: Array.isArray(parsed.contactSubmissions)
+        ? parsed.contactSubmissions
+        : initial.contactSubmissions,
       settings: mergeSettingsWithDefaults(initial.settings, parsed.settings),
     };
   } catch {

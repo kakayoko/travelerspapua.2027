@@ -16,14 +16,17 @@ import type {
   Operator,
   PlatformSettings,
   TourPackage,
+  TripCategory,
   TripType,
   User,
 } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
 import {
-  formatRupiah,
+  DEFAULT_USD_RATE,
+  formatDualPrice,
   getRemainingQuota,
 } from '../utils/booking';
+import { getCategoryLabel } from '../utils/cms';
 import { ResilientImage } from './Icons';
 import { PackageDetailView } from './PackageDetailView';
 
@@ -32,6 +35,8 @@ interface PackagesListProps {
   packages: TourPackage[];
   destinations: Destination[];
   operators: Operator[];
+  categories?: TripCategory[];
+  usdExchangeRate?: number;
   initialTripType?: TripType | 'all';
   initialDestinationSlug?: string;
   initialDate?: string;
@@ -43,6 +48,8 @@ export function PackagesListPage({
   packages,
   destinations,
   operators,
+  categories = [],
+  usdExchangeRate = DEFAULT_USD_RATE,
   initialTripType = 'all',
   initialDestinationSlug = '',
   initialDate = '',
@@ -155,25 +162,33 @@ export function PackagesListPage({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4 mb-3 sm:mb-5">
         <div>
           <p className="text-[10px] sm:text-xs font-extrabold tracking-[0.14em] text-[#0066CC]">
-            {tripType === 'open_trip'
-              ? t.nav.openTrip.toUpperCase()
-              : tripType === 'private_trip'
-              ? t.nav.privateTrip.toUpperCase()
-              : t.featured.kicker}
+            {tripType === 'all'
+              ? t.featured.kicker
+              : getCategoryLabel(categories, tripType, lang).toUpperCase()}
           </p>
           <h1 className="mt-0.5 sm:mt-1 text-xl sm:text-3xl lg:text-4xl font-extrabold text-[#0B2D48] leading-tight">
             {lang === 'id' ? 'Katalog Paket Perjalanan Papua' : 'Papua Tour Packages Catalog'}
           </h1>
         </div>
 
-        {/* Segmented Trip Type filter */}
-        <div className="inline-flex items-center p-0.5 sm:p-1 bg-white rounded-full border border-sky-100 shadow-xs shrink-0 self-start sm:self-auto">
+        {/* Segmented Trip Type filter driven live by Super Admin CMS categories */}
+        <div className="inline-flex items-center p-0.5 sm:p-1 bg-white rounded-full border border-sky-100 shadow-xs shrink-0 self-start sm:self-auto overflow-x-auto max-w-full">
           {(
             [
               ['all', t.hero.allTrip],
-              ['open_trip', t.nav.openTrip],
-              ['private_trip', t.nav.privateTrip],
-            ] as const
+              ...(categories.length > 0
+                ? categories
+                    .filter((c) => c.group === 'trip_type' && c.active)
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+                    .map((c) => [c.slug, c.name[lang] || c.name.id] as const)
+                : ([
+                    ['group_tours', 'Group Tours'],
+                    ['underwater_tours', 'Underwater Tours'],
+                    ['culture_tours', 'Culture Tours'],
+                    ['trekking_tours', 'Trekking Tours'],
+                    ['wildlife_nature_tours', 'Wildlife / Nature Tours'],
+                  ] as const)),
+            ] as ReadonlyArray<readonly [string, string]>
           ).map(([val, label]) => (
             <button
               key={val}
@@ -435,7 +450,7 @@ export function PackagesListPage({
                 <div className="p-2.5 sm:p-4 lg:p-5 flex-1 min-w-0 flex flex-col">
                   <div className="text-[10.5px] sm:text-xs text-slate-500 flex items-center gap-1.5 sm:gap-2 mb-0.5 sm:mb-1.5">
                     <span className="font-bold text-[#0066CC] truncate">
-                      {pkg.tripType === 'open_trip' ? t.nav.openTrip : t.nav.privateTrip}
+                      {getCategoryLabel(categories, pkg.tripType, lang)}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums whitespace-nowrap">
@@ -477,12 +492,17 @@ export function PackagesListPage({
                   )}
 
                   <div className="mt-auto pt-2 sm:mt-4 sm:pt-4 border-t border-slate-100 flex items-end sm:items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="block sm:inline text-[13.5px] sm:text-lg font-extrabold text-[#0066CC] tabular-nums leading-tight whitespace-nowrap">
-                        {formatRupiah(netPrice)}
-                      </span>
-                      <span className="block sm:inline text-[9.5px] sm:text-xs text-slate-500 sm:ml-1 whitespace-nowrap">
-                        {t.featured.perPax}
+                    <div className="min-w-0 tabular-nums leading-tight">
+                      <div className="flex flex-wrap items-baseline gap-x-1">
+                        <span className="text-[13.5px] sm:text-lg font-extrabold text-[#0066CC] whitespace-nowrap">
+                          {formatDualPrice(netPrice, lang, usdExchangeRate, pkg.priceUsdOverride).primary}
+                        </span>
+                        <span className="text-[9.5px] sm:text-xs text-slate-500 whitespace-nowrap">
+                          {t.featured.perPax}
+                        </span>
+                      </div>
+                      <span className="block text-[10px] sm:text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                        ≈ {formatDualPrice(netPrice, lang, usdExchangeRate, pkg.priceUsdOverride).secondary} {lang === 'id' ? 'USD' : 'IDR'}
                       </span>
                     </div>
                     <button
@@ -510,6 +530,7 @@ interface PackageDetailProps {
   operator?: Operator;
   allPackages?: TourPackage[];
   allDestinations?: Destination[];
+  categories?: TripCategory[];
   settings: PlatformSettings;
   user: User | null;
   onNavigate: (route: AppRoute) => void;
@@ -528,6 +549,7 @@ interface PackageDetailProps {
 export function PackageDetailPage({
   allPackages = [],
   allDestinations = [],
+  categories = [],
   ...props
 }: PackageDetailProps) {
   return (
@@ -535,6 +557,7 @@ export function PackageDetailPage({
       {...props}
       allPackages={allPackages}
       allDestinations={allDestinations}
+      categories={categories}
     />
   );
 }

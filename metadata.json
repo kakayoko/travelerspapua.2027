@@ -1,6 +1,6 @@
 {
   "name": "TravelersPapua",
-  "description": "Marketplace perjalanan dan open trip untuk seluruh wilayah Papua dengan pemesanan mudah, pembayaran transfer manual terverifikasi, operator lokal, dan peta destinasi interaktif.",
+  "description": "TravelersPapua di Sorong, Papua Barat Daya. Jelajahi jejak tersembunyi Papua melalui Group Tours, Underwater Tours, Culture Tours, Trekking Tours, dan Wildlife / Nature Tours.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

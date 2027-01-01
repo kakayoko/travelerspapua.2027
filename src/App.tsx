@@ -6,10 +6,12 @@ import type {
   Destination,
   FaqItem,
   Language,
+  Operator,
   OperatorStatus,
   PaymentProof,
   PlatformSettings,
   TourPackage,
+  TripCategory,
   User,
   UserRole,
 } from './types';
@@ -31,7 +33,6 @@ import { Footer } from './components/Footer';
 import { HomePage } from './components/HomePage';
 import { DestinationDetailPage, DestinationsListPage } from './components/DestinationsPage';
 import { PackageDetailPage, PackagesListPage } from './components/PackagesPage';
-import { SpeedboatPage } from './components/SpeedboatPage';
 import {
   AboutPage,
   BlogPage,
@@ -71,11 +72,50 @@ export default function App() {
   }, [lang]);
 
   useEffect(() => {
-    document.title =
-      lang === 'id'
-        ? `${store.settings.platformName} — Jelajahi Surga Timur Indonesia`
-        : `${store.settings.platformName} — Explore Eastern Indonesia's Paradise`;
-  }, [store.settings.platformName, lang]);
+    const brand = store.settings.platformName;
+    if (route.page === 'package-detail') {
+      const pkg = store.packages.find((p) => p.slug === route.slug);
+      document.title = pkg
+        ? `${pkg.title[lang]} – ${brand}`
+        : `${brand} – Jelajahi Jejak Tersembunyi Papua Barat Daya`;
+    } else if (route.page === 'destination-detail') {
+      const dest = store.destinations.find((d) => d.slug === route.slug);
+      document.title = dest
+        ? `${dest.name}, Papua – Tours & Panduan | ${brand}`
+        : `${brand} – Jelajahi Jejak Tersembunyi Papua Barat Daya`;
+    } else if (route.page === 'about') {
+      document.title =
+        lang === 'id'
+          ? `Tentang Kami – ${brand} Sorong, Papua Barat Daya`
+          : `About Us – ${brand} Sorong, Southwest Papua`;
+    } else if (route.page === 'packages') {
+      document.title =
+        lang === 'id'
+          ? `Tours Papua Barat Daya – Group, Underwater, Culture, Trekking & Wildlife | ${brand}`
+          : `Southwest Papua Tours – Group, Underwater, Culture, Trekking & Wildlife | ${brand}`;
+    } else {
+      document.title =
+        lang === 'id'
+          ? `${brand} – Jelajahi Jejak Tersembunyi Papua Barat Daya`
+          : `${brand} – Explore the Hidden Trails of Southwest Papua`;
+    }
+
+    const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = canonicalUrl;
+    let ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (!ogUrl) {
+      ogUrl = document.createElement('meta');
+      ogUrl.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrl);
+    }
+    ogUrl.content = canonicalUrl;
+  }, [route, store.settings.platformName, store.packages, store.destinations, lang]);
 
   useEffect(() => {
     if (currentUser) {
@@ -301,6 +341,59 @@ export default function App() {
     );
   };
 
+  const handleSaveCategory = (cat: TripCategory, isNew: boolean) => {
+    if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
+    const nextId = isNew ? Math.max(0, ...store.tripCategories.map((c) => c.id)) + 1 : cat.id;
+    const saved: TripCategory = { ...cat, id: nextId };
+    const tripCategories = isNew
+      ? [...store.tripCategories, saved]
+      : store.tripCategories.map((c) => (c.id === saved.id ? saved : c));
+    const auditLogs = [
+      createAuditLog(
+        store.auditLogs,
+        currentUser,
+        isNew ? 'CREATE_CATEGORY' : 'UPDATE_CATEGORY',
+        'category',
+        saved.slug,
+        `${isNew ? 'Menambahkan' : 'Memperbarui'} kategori trip "${saved.name.id}".`
+      ),
+      ...store.auditLogs,
+    ];
+    const next: AppStoreState = { ...store, tripCategories, auditLogs };
+    setStore(next);
+    saveStore(next);
+    showToast(
+      lang === 'id'
+        ? `Kategori "${saved.name.id}" berhasil disimpan / diperbarui.`
+        : `Category "${saved.name.en}" saved / updated.`
+    );
+  };
+
+  const handleDeleteCategory = (id: number) => {
+    if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
+    const target = store.tripCategories.find((c) => c.id === id);
+    const tripCategories = store.tripCategories.filter((c) => c.id !== id);
+    const auditLogs = [
+      createAuditLog(
+        store.auditLogs,
+        currentUser,
+        'DELETE_CATEGORY',
+        'category',
+        target?.slug ?? String(id),
+        `Menghapus kategori trip "${target?.name.id ?? id}".`
+      ),
+      ...store.auditLogs,
+    ];
+    const next: AppStoreState = { ...store, tripCategories, auditLogs };
+    setStore(next);
+    saveStore(next);
+    showToast(
+      lang === 'id'
+        ? `Kategori "${target?.name.id ?? ''}" dihapus.`
+        : 'Trip category deleted.'
+    );
+  };
+
   const handleSaveDestination = (dest: Destination, isNew: boolean) => {
     if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
     const nextId = isNew ? Math.max(0, ...store.destinations.map((d) => d.id)) + 1 : dest.id;
@@ -324,21 +417,13 @@ export default function App() {
     saveStore(next);
     showToast(
       lang === 'id'
-        ? `Destinasi ${saved.name} berhasil disimpan.`
-        : `Destination ${saved.name} saved.`
+        ? `Destinasi ${saved.name} berhasil disimpan / diperbarui.`
+        : `Destination ${saved.name} saved / updated.`
     );
   };
 
   const handleDeleteDestination = (id: number) => {
     if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
-    if (store.destinations.length <= 1) {
-      showToast(
-        lang === 'id'
-          ? 'Minimal satu destinasi harus tetap tersedia.'
-          : 'At least one destination must remain.'
-      );
-      return;
-    }
     const target = store.destinations.find((d) => d.id === id);
     const destinations = store.destinations.filter((d) => d.id !== id);
     const auditLogs = [
@@ -401,14 +486,6 @@ export default function App() {
 
   const handleDeletePackage = (id: number) => {
     if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
-    if (store.packages.length <= 1) {
-      showToast(
-        lang === 'id'
-          ? 'Minimal satu paket trip harus tetap tersedia.'
-          : 'At least one trip package must remain.'
-      );
-      return;
-    }
     const target = store.packages.find((p) => p.id === id);
     const packages = store.packages.filter((p) => p.id !== id);
     const operators = target
@@ -433,6 +510,96 @@ export default function App() {
     setStore(next);
     saveStore(next);
     showToast(lang === 'id' ? 'Paket trip dihapus.' : 'Trip package deleted.');
+  };
+
+  const handleSaveOperator = (op: Operator, isNew: boolean) => {
+    if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
+    const nextId = isNew ? Math.max(0, ...store.operators.map((o) => o.id)) + 1 : op.id;
+    const saved: Operator = { ...op, id: nextId };
+    const operators = isNew
+      ? [saved, ...store.operators]
+      : store.operators.map((o) => (o.id === saved.id ? saved : o));
+    const auditLogs = [
+      createAuditLog(
+        store.auditLogs,
+        currentUser,
+        isNew ? 'CREATE_OPERATOR' : 'UPDATE_OPERATOR',
+        'operator',
+        saved.slug,
+        `${isNew ? 'Menambahkan' : 'Memperbarui'} operator ${saved.name}.`
+      ),
+      ...store.auditLogs,
+    ];
+    const next: AppStoreState = { ...store, operators, auditLogs };
+    setStore(next);
+    saveStore(next);
+    showToast(
+      lang === 'id'
+        ? `Operator ${saved.name} berhasil disimpan / diperbarui.`
+        : `Operator ${saved.name} saved / updated.`
+    );
+  };
+
+  const handleDeleteOperator = (id: number) => {
+    if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
+    const target = store.operators.find((o) => o.id === id);
+    const operators = store.operators.filter((o) => o.id !== id);
+    const auditLogs = [
+      createAuditLog(
+        store.auditLogs,
+        currentUser,
+        'DELETE_OPERATOR',
+        'operator',
+        target?.slug ?? String(id),
+        `Menghapus operator ${target?.name ?? id}.`
+      ),
+      ...store.auditLogs,
+    ];
+    const next: AppStoreState = { ...store, operators, auditLogs };
+    setStore(next);
+    saveStore(next);
+    showToast(lang === 'id' ? 'Operator dihapus.' : 'Operator deleted.');
+  };
+
+  const handleDeleteBooking = (bookingCode: string) => {
+    if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
+    const bookings = store.bookings.filter((b) => b.code !== bookingCode);
+    const commissions = store.commissions.filter((c) => c.bookingCode !== bookingCode);
+    const auditLogs = [
+      createAuditLog(
+        store.auditLogs,
+        currentUser,
+        'DELETE_BOOKING',
+        'booking',
+        bookingCode,
+        `Menghapus booking ${bookingCode}.`
+      ),
+      ...store.auditLogs,
+    ];
+    const next: AppStoreState = { ...store, bookings, commissions, auditLogs };
+    setStore(next);
+    saveStore(next);
+    showToast(lang === 'id' ? `Booking ${bookingCode} dihapus.` : `Booking ${bookingCode} deleted.`);
+  };
+
+  const handleDeleteContactSubmission = (id: number) => {
+    if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
+    const contactSubmissions = store.contactSubmissions.filter((c) => c.id !== id);
+    const auditLogs = [
+      createAuditLog(
+        store.auditLogs,
+        currentUser,
+        'DELETE_INQUIRY',
+        'contact',
+        String(id),
+        'Menghapus pesan kontak masuk.'
+      ),
+      ...store.auditLogs,
+    ];
+    const next: AppStoreState = { ...store, contactSubmissions, auditLogs };
+    setStore(next);
+    saveStore(next);
+    showToast(lang === 'id' ? 'Pesan kontak dihapus.' : 'Contact message deleted.');
   };
 
   const handleSaveArticle = (article: Article, isNew: boolean) => {
@@ -558,6 +725,38 @@ export default function App() {
     );
   };
 
+  const handleUpdateUser = (updated: User) => {
+    if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
+    const initials = updated.name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join('') || updated.avatarInitials;
+    const saved: User = { ...updated, avatarInitials: initials };
+    const users = store.users.map((u) => (u.id === saved.id ? saved : u));
+    const auditLogs = [
+      createAuditLog(
+        store.auditLogs,
+        currentUser,
+        'UPDATE_USER',
+        'user',
+        saved.email,
+        `Memperbarui data akun ${saved.name} (${saved.role}).`
+      ),
+      ...store.auditLogs,
+    ];
+    const next: AppStoreState = { ...store, users, auditLogs };
+    setStore(next);
+    saveStore(next);
+    if (currentUser.id === saved.id) {
+      setCurrentUser(toPublicUser(saved));
+    }
+    showToast(
+      lang === 'id' ? `Akun ${saved.name} berhasil diperbarui.` : `User ${saved.name} updated.`
+    );
+  };
+
   const handleUpdateUserRole = (userId: number, role: UserRole) => {
     if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
     const target = store.users.find((u) => u.id === userId);
@@ -616,6 +815,23 @@ export default function App() {
     showToast(lang === 'id' ? `Akun ${target.name} dihapus.` : 'User deleted.');
   };
 
+  const handleDeleteAuditLog = (id: number) => {
+    if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
+    const auditLogs = store.auditLogs.filter((l) => l.id !== id);
+    const next: AppStoreState = { ...store, auditLogs };
+    setStore(next);
+    saveStore(next);
+    showToast(lang === 'id' ? 'Log aktivitas dihapus.' : 'Audit log entry deleted.');
+  };
+
+  const handleClearAuditLogs = () => {
+    if (!currentUser || !canAccessSuperAdminCMS(currentUser.role)) return;
+    const next: AppStoreState = { ...store, auditLogs: [] };
+    setStore(next);
+    saveStore(next);
+    showToast(lang === 'id' ? 'Semua log aktivitas dibersihkan.' : 'Audit log cleared.');
+  };
+
   const handleUpdateProfile = (payload: { name: string; phone: string }) => {
     if (!currentUser) return;
     const updatedUser = { ...currentUser, name: payload.name, phone: payload.phone };
@@ -660,8 +876,11 @@ export default function App() {
             packages={store.packages}
             operators={store.operators}
             articles={store.articles}
+            faqs={store.faqs}
+            categories={store.tripCategories}
             settings={store.settings}
             onNavigate={navigate}
+            onSubmitContact={handleSubmitContact}
           />
         );
       case 'destinations':
@@ -669,6 +888,7 @@ export default function App() {
           <DestinationsListPage
             lang={lang}
             destinations={store.destinations}
+            categories={store.tripCategories}
             initialProvinceId={route.provinceId}
             initialOpenMap={route.openMap}
             onNavigate={navigate}
@@ -677,6 +897,13 @@ export default function App() {
       case 'destination-detail': {
         const dest =
           store.destinations.find((d) => d.slug === route.slug) ?? store.destinations[0];
+        if (!dest) {
+          return (
+            <div className="max-w-lg mx-auto px-4 py-20 text-center text-sm text-slate-500">
+              {lang === 'id' ? 'Belum ada destinasi yang tersedia.' : 'No destinations available.'}
+            </div>
+          );
+        }
         return (
           <DestinationDetailPage
             lang={lang}
@@ -684,6 +911,7 @@ export default function App() {
             relatedPackages={store.packages.filter((p) => p.destinationId === dest.id)}
             allDestinations={store.destinations}
             operators={store.operators}
+            categories={store.tripCategories}
             settings={store.settings}
             onNavigate={navigate}
           />
@@ -696,6 +924,8 @@ export default function App() {
             packages={store.packages}
             destinations={store.destinations}
             operators={store.operators}
+            categories={store.tripCategories}
+            usdExchangeRate={store.settings.usdExchangeRate}
             initialTripType={route.tripType}
             initialDestinationSlug={route.destinationSlug}
             initialDate={route.date}
@@ -704,6 +934,13 @@ export default function App() {
         );
       case 'package-detail': {
         const pkg = store.packages.find((p) => p.slug === route.slug) ?? store.packages[0];
+        if (!pkg) {
+          return (
+            <div className="max-w-lg mx-auto px-4 py-20 text-center text-sm text-slate-500">
+              {lang === 'id' ? 'Belum ada paket trip yang tersedia.' : 'No trip packages available.'}
+            </div>
+          );
+        }
         return (
           <PackageDetailPage
             lang={lang}
@@ -712,6 +949,7 @@ export default function App() {
             operator={store.operators.find((o) => o.id === pkg.operatorId)}
             allPackages={store.packages}
             allDestinations={store.destinations}
+            categories={store.tripCategories}
             settings={store.settings}
             user={currentUser}
             onNavigate={navigate}
@@ -719,12 +957,8 @@ export default function App() {
           />
         );
       }
-      case 'speedboat':
-        return (
-          <SpeedboatPage lang={lang} settings={store.settings} onNavigate={navigate} />
-        );
       case 'about':
-        return <AboutPage lang={lang} />;
+        return <AboutPage lang={lang} settings={store.settings} onNavigate={navigate} />;
       case 'blog':
         return <BlogPage lang={lang} articles={store.articles} initialSlug={route.slug} />;
       case 'faq':
@@ -770,18 +1004,25 @@ export default function App() {
               user={currentUser}
               users={store.users}
               destinations={store.destinations}
+              tripCategories={store.tripCategories}
               bookings={store.bookings}
               packages={store.packages}
               operators={store.operators}
               commissions={store.commissions}
               articles={store.articles}
               faqs={store.faqs}
+              contactSubmissions={store.contactSubmissions}
               auditLogs={store.auditLogs}
               settings={store.settings}
               onReviewPayment={handleReviewPayment}
               onUpdateBookingStatus={handleUpdateBookingStatus}
+              onDeleteBooking={handleDeleteBooking}
               onUpdateOperatorStatus={handleUpdateOperatorStatus}
+              onSaveOperator={handleSaveOperator}
+              onDeleteOperator={handleDeleteOperator}
               onUpdateSettings={handleUpdateSettings}
+              onSaveCategory={handleSaveCategory}
+              onDeleteCategory={handleDeleteCategory}
               onSaveDestination={handleSaveDestination}
               onDeleteDestination={handleDeleteDestination}
               onSavePackage={handleSavePackage}
@@ -790,9 +1031,13 @@ export default function App() {
               onDeleteArticle={handleDeleteArticle}
               onSaveFaq={handleSaveFaq}
               onDeleteFaq={handleDeleteFaq}
+              onDeleteContactSubmission={handleDeleteContactSubmission}
               onCreateUser={handleCreateUser}
+              onUpdateUser={handleUpdateUser}
               onUpdateUserRole={handleUpdateUserRole}
               onDeleteUser={handleDeleteUser}
+              onDeleteAuditLog={handleDeleteAuditLog}
+              onClearAuditLogs={handleClearAuditLogs}
               onViewSite={() => navigate({ page: 'home' })}
               onLogout={handleLogout}
             />
@@ -806,6 +1051,7 @@ export default function App() {
               operator={store.operators.find((o) => o.id === currentUser.operatorId)}
               packages={store.packages}
               destinations={store.destinations}
+              categories={store.tripCategories}
               bookings={store.bookings}
               commissions={store.commissions}
               settings={store.settings}
@@ -864,8 +1110,7 @@ export default function App() {
         settings={store.settings}
         hasStickyBookingBar={
           route.page === 'package-detail' ||
-          route.page === 'destination-detail' ||
-          route.page === 'speedboat'
+          route.page === 'destination-detail'
         }
         onNavigate={navigate}
         onOpenAuth={() => setAuthOpen(true)}

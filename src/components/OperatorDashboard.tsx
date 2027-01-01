@@ -19,6 +19,7 @@ import type {
   Operator,
   PlatformSettings,
   TourPackage,
+  TripCategory,
   TripType,
   User,
 } from '../types';
@@ -28,6 +29,7 @@ import {
   TRANSLATIONS,
 } from '../i18n/translations';
 import { formatRupiah, generateCsvContent, getRemainingQuota } from '../utils/booking';
+import { getCategoryLabel } from '../utils/cms';
 import { DashboardShell, SemanticStatus, StatCard, type DashboardNavItem } from './DashboardShell';
 
 interface OperatorDashboardProps {
@@ -36,6 +38,7 @@ interface OperatorDashboardProps {
   operator?: Operator;
   packages: TourPackage[];
   destinations: Destination[];
+  categories?: TripCategory[];
   bookings: Booking[];
   commissions: Commission[];
   settings: PlatformSettings;
@@ -53,6 +56,7 @@ export function OperatorDashboard({
   operator,
   packages,
   destinations,
+  categories = [],
   bookings,
   commissions,
   settings,
@@ -62,6 +66,9 @@ export function OperatorDashboard({
   onLogout,
 }: OperatorDashboardProps) {
   const t = TRANSLATIONS[lang];
+  const tripTypeCategories = categories
+    .filter((c) => c.group === 'trip_type' && c.active)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
   const myOpId = user.operatorId ?? operator?.id ?? 1;
   const myPackages = packages.filter((p) => p.operatorId === myOpId);
   const myBookings = bookings.filter((b) => b.operatorId === myOpId);
@@ -74,7 +81,7 @@ export function OperatorDashboard({
   const [titleId, setTitleId] = useState('');
   const [summaryId, setSummaryId] = useState('');
   const [destId, setDestId] = useState<number>(destinations[0]?.id ?? 1);
-  const [tripType, setTripType] = useState<TripType>('open_trip');
+  const [tripType, setTripType] = useState<TripType>('group_tours');
   const [price, setPrice] = useState('3500000');
   const [days, setDays] = useState('3');
   const [quota, setQuota] = useState('12');
@@ -161,7 +168,7 @@ export function OperatorDashboard({
       pricePerPax: Math.max(100000, Number(price) || 3500000),
       serviceFeePerPax: 40000,
       discountPerPax: 0,
-      minGuests: tripType === 'private_trip' ? 2 : 1,
+      minGuests: tripType === 'group_tours' ? 1 : 2,
       maxGuests: Number(quota) || 12,
       meetingPoint: { id: 'Bandara lokal destinasi', en: 'Local destination airport' },
       cancellationPolicy: {
@@ -318,7 +325,7 @@ export function OperatorDashboard({
                   <tr key={p.id} className="hover:bg-slate-50/70">
                     <td className="py-3.5 px-4 font-bold text-[#0B2D48]">{p.title[lang]}</td>
                     <td className="py-3.5 px-4 text-slate-600">
-                      {p.tripType === 'open_trip' ? t.nav.openTrip : t.nav.privateTrip}
+                      {getCategoryLabel(categories, p.tripType, lang)}
                     </td>
                     <td className="py-3.5 px-4 text-right tabular-nums font-bold text-[#0066CC]">
                       {formatRupiah(p.pricePerPax)}
@@ -499,8 +506,21 @@ export function OperatorDashboard({
                   onChange={(e) => setTripType(e.target.value as TripType)}
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm"
                 >
-                  <option value="open_trip">{t.nav.openTrip}</option>
-                  <option value="private_trip">{t.nav.privateTrip}</option>
+                  {tripTypeCategories.length > 0 ? (
+                    tripTypeCategories.map((c) => (
+                      <option key={c.slug} value={c.slug}>
+                        {c.name[lang] || c.name.id}
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="group_tours">Group Tours</option>
+                      <option value="underwater_tours">Underwater Tours</option>
+                      <option value="culture_tours">Culture Tours</option>
+                      <option value="trekking_tours">Trekking Tours</option>
+                      <option value="wildlife_nature_tours">Wildlife / Nature Tours</option>
+                    </>
+                  )}
                 </select>
               </label>
             </div>

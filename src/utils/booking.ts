@@ -1,9 +1,12 @@
 import type {
   BookingStatus,
   CommissionStatus,
+  Language,
   PackageSchedule,
   PaymentStatus,
 } from '../types';
+
+export const DEFAULT_USD_RATE = 16000;
 
 export interface PricingInput {
   pricePerPax: number;
@@ -22,6 +25,46 @@ export interface PricingBreakdown {
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
   return 'Rp ' + safe.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function convertIdrToUsd(amountIdr: number, exchangeRate: number = DEFAULT_USD_RATE): number {
+  const safeAmount = Number.isFinite(amountIdr) ? Math.max(0, amountIdr) : 0;
+  const safeRate = Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : DEFAULT_USD_RATE;
+  return Math.round(safeAmount / safeRate);
+}
+
+export function formatUsd(amountUsd: number): string {
+  const safe = Number.isFinite(amountUsd) ? Math.round(amountUsd) : 0;
+  return '$' + safe.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+export interface DualPrice {
+  idr: string;
+  usd: string;
+  usdAmount: number;
+  primary: string;
+  secondary: string;
+}
+
+export function formatDualPrice(
+  amountIdr: number,
+  lang: Language,
+  exchangeRate: number = DEFAULT_USD_RATE,
+  usdOverride?: number
+): DualPrice {
+  const idr = formatRupiah(amountIdr);
+  const usdAmount =
+    typeof usdOverride === 'number' && Number.isFinite(usdOverride) && usdOverride > 0
+      ? Math.round(usdOverride)
+      : convertIdrToUsd(amountIdr, exchangeRate);
+  const usd = formatUsd(usdAmount);
+  return {
+    idr,
+    usd,
+    usdAmount,
+    primary: lang === 'en' ? usd : idr,
+    secondary: lang === 'en' ? idr : usd,
+  };
 }
 
 export function calculateBookingTotal(input: PricingInput): PricingBreakdown {

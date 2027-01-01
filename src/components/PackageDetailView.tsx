@@ -19,7 +19,6 @@ import {
   Share2,
   ShieldCheck,
   Sparkles,
-  Star,
   Users,
   Utensils,
   X,
@@ -31,16 +30,20 @@ import type {
   Operator,
   PlatformSettings,
   TourPackage,
+  TripCategory,
   User,
 } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
 import {
   buildWhatsAppUrl,
   calculateBookingTotal,
+  DEFAULT_USD_RATE,
+  formatDualPrice,
   formatRupiah,
   getRemainingQuota,
   validateQuota,
 } from '../utils/booking';
+import { getCategoryLabel } from '../utils/cms';
 import {
   formatShortDate,
   getEnrichedTourDetails,
@@ -57,6 +60,7 @@ export interface PackageDetailViewProps {
   operator?: Operator;
   allPackages: TourPackage[];
   allDestinations: Destination[];
+  categories?: TripCategory[];
   settings: PlatformSettings;
   user: User | null;
   onNavigate: (route: AppRoute) => void;
@@ -79,6 +83,7 @@ export function PackageDetailView({
   operator,
   allPackages,
   allDestinations,
+  categories = [],
   settings,
   user,
   onNavigate,
@@ -183,6 +188,18 @@ export function PackageDetailView({
     return sum + (addon ? addon.pricePerPax * guests : 0);
   }, 0);
   const displayGrandTotal = pricing.grandTotal + addonsTotal;
+  const usdRate = settings.usdExchangeRate || DEFAULT_USD_RATE;
+  const customNetUsd =
+    !selectedSchedule?.priceOverride && pkg.priceUsdOverride && pkg.priceUsdOverride > 0
+      ? pkg.priceUsdOverride
+      : undefined;
+  const netDualPrice = formatDualPrice(
+    pricePerPax - pkg.discountPerPax,
+    lang,
+    usdRate,
+    customNetUsd
+  );
+  const grandTotalDualPrice = formatDualPrice(displayGrandTotal, lang, usdRate);
 
   const quotaCheck = selectedSchedule
     ? validateQuota(selectedSchedule, guests)
@@ -312,7 +329,7 @@ export function PackageDetailView({
           onClick={() => onNavigate({ page: 'packages', tripType: pkg.tripType })}
           className="hover:text-[#0066CC] cursor-pointer"
         >
-          {pkg.tripType === 'open_trip' ? t.nav.openTrip : t.nav.privateTrip}
+          {getCategoryLabel(categories, pkg.tripType, lang)}
         </button>
         <span aria-hidden="true">›</span>
         <span className="font-bold text-[#0B2D48] truncate max-w-[210px] sm:max-w-md">
@@ -375,7 +392,8 @@ export function PackageDetailView({
           <div className="max-w-2xl text-white">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2">
               <span className="px-2.5 py-1 rounded-full bg-[#FACC15] text-[#0B2D48] text-[10px] sm:text-[11px] font-extrabold tracking-wide uppercase">
-                {pkg.tripType === 'open_trip' ? 'OPEN TRIP' : 'PRIVATE TRIP'} · {pkg.durationDays}H{pkg.durationNights}M
+                {getCategoryLabel(categories, pkg.tripType, lang)}{' '}
+                · {pkg.durationDays}H{pkg.durationNights}M
               </span>
               <span className="px-2.5 py-1 rounded-full bg-white/90 text-[#0B2D48] text-[10px] sm:text-[11px] font-bold uppercase">
                 {destination?.provinceName ?? 'PAPUA'}
@@ -391,14 +409,6 @@ export function PackageDetailView({
                 <MapPin className="w-3.5 h-3.5 text-[#FACC15]" />
                 {destination?.regency ?? destination?.name ?? 'Papua'}
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1 tabular-nums">
-                <Star className="w-3.5 h-3.5 text-[#FACC15] fill-[#FACC15]" />
-                <strong className="text-white">{enriched.rating.toFixed(1)}</strong>
-                <span>
-                  ({enriched.reviewCount} {lang === 'id' ? 'ulasan' : 'reviews'})
-                </span>
-              </span>
             </p>
           </div>
 
@@ -410,10 +420,13 @@ export function PackageDetailView({
               </span>
               <div className="flex items-baseline gap-1 tabular-nums">
                 <span className="text-lg sm:text-2xl font-extrabold leading-tight">
-                  {formatRupiah(netPricePerPax)}
+                  {netDualPrice.primary}
                 </span>
                 <span className="text-[11px] font-bold opacity-85">{t.featured.perPax}</span>
               </div>
+              <span className="block text-[11px] font-bold opacity-85 tabular-nums leading-tight mt-0.5">
+                ≈ {netDualPrice.secondary} {t.featured.perPax}
+              </span>
             </div>
 
             <div className="hidden sm:flex flex-col gap-1.5 w-full">
@@ -458,7 +471,7 @@ export function PackageDetailView({
       </div>
 
       {/* 3. Thumbnail Gallery Strip + View All Photos */}
-      <div className="mt-3 sm:mt-4 grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-3">
+      <div id="tour-photos" className="mt-3 sm:mt-4 grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-3 scroll-mt-24">
         {enriched.gallery.slice(0, 4).map((photo, idx) => {
           const desktopLastIdx = Math.min(3, enriched.gallery.length - 1);
           const mobileLastIdx = Math.min(2, enriched.gallery.length - 1);
@@ -506,8 +519,40 @@ export function PackageDetailView({
         })}
       </div>
 
+      {/* 3b. Compact Section Jump Bar (Intro, Foto, Itinerary, Harga, Booking) */}
+      <nav
+        aria-label={lang === 'id' ? 'Navigasi detail tour' : 'Tour detail sections'}
+        className="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1"
+      >
+        {(
+          [
+            ['tour-intro', lang === 'id' ? 'Intro' : 'Intro'],
+            ['tour-photos', lang === 'id' ? 'Foto Tour' : 'Photos'],
+            ['tour-itinerary', 'Itinerary'],
+            ['tour-prices', lang === 'id' ? 'Harga & Fasilitas' : 'Prices & Inclusions'],
+            ['tour-booking', lang === 'id' ? 'Detail Booking' : 'Booking'],
+          ] as const
+        ).map(([targetId, label]) => (
+          <button
+            key={targetId}
+            type="button"
+            onClick={() => {
+              const el = document.getElementById(targetId);
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className={`px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+              targetId === 'tour-booking'
+                ? 'bg-[#0066CC] text-white border-[#0066CC] hover:bg-[#0052A3]'
+                : 'bg-white text-[#0B2D48] border-sky-200/80 hover:border-[#0066CC] hover:text-[#0066CC]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       {/* 4. Quick Facts Metadata Strip (6 items) */}
-      <div className="mt-4 bg-white rounded-2xl border border-sky-100 shadow-xs p-3 sm:p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-2 lg:divide-x divide-sky-100">
+      <div className="mt-3 bg-white rounded-2xl border border-sky-100 shadow-xs p-3 sm:p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-2 lg:divide-x divide-sky-100">
         {[
           {
             icon: Clock,
@@ -607,13 +652,13 @@ export function PackageDetailView({
             </div>
           </section>
 
-          {/* Overview */}
-          <section className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-sky-100 shadow-xs">
+          {/* Overview / Intro */}
+          <section id="tour-intro" className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-sky-100 shadow-xs scroll-mt-24">
             <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#0066CC] uppercase">
-              {lang === 'id' ? 'PENGALAMAN PERJALANAN' : 'THE EXPERIENCE'}
+              {lang === 'id' ? 'INTRO & PENGALAMAN' : 'INTRO & EXPERIENCE'}
             </p>
             <h2 className="mt-1 text-lg sm:text-2xl font-extrabold text-[#0B2D48]">
-              {lang === 'id' ? 'Ringkasan Paket' : 'Overview'}
+              {lang === 'id' ? 'Intro & Ringkasan Tour' : 'Tour Intro & Overview'}
             </h2>
             <p
               className={`mt-2.5 text-sm text-slate-700 leading-relaxed ${
@@ -666,7 +711,7 @@ export function PackageDetailView({
           </section>
 
           {/* Detailed Timed Expandable Itinerary */}
-          <section className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-sky-100 shadow-xs">
+          <section id="tour-itinerary" className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-sky-100 shadow-xs scroll-mt-24">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div>
                 <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#0066CC] uppercase">
@@ -768,14 +813,25 @@ export function PackageDetailView({
             </div>
           </section>
 
-          {/* Included & Not Included */}
-          <section className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-sky-100 shadow-xs">
+          {/* Included, Not Included & Price Summary */}
+          <section id="tour-prices" className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-sky-100 shadow-xs scroll-mt-24">
             <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#0066CC] uppercase">
-              {lang === 'id' ? 'DETAIL PAKET' : 'PACKAGE DETAILS'}
+              {lang === 'id' ? 'HARGA & FASILITAS' : 'PRICES & INCLUSIONS'}
             </p>
-            <h2 className="mt-0.5 text-lg sm:text-2xl font-extrabold text-[#0B2D48] mb-4">
-              {lang === 'id' ? 'Sudah Termasuk & Tidak Termasuk' : "What's included & not included"}
-            </h2>
+            <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-2 mb-3">
+              <h2 className="text-lg sm:text-2xl font-extrabold text-[#0B2D48]">
+                {lang === 'id' ? 'Harga, Termasuk & Tidak Termasuk' : "Pricing & What's Included"}
+              </h2>
+              <div className="text-right tabular-nums">
+                <span className="text-sm sm:text-base font-extrabold text-[#0066CC]">
+                  {netDualPrice.primary}{' '}
+                  <span className="text-xs font-medium text-slate-500">{t.featured.perPax}</span>
+                </span>
+                <span className="block text-[11px] font-semibold text-slate-500 leading-tight">
+                  ≈ {netDualPrice.secondary} {lang === 'id' ? 'USD' : 'IDR'}
+                </span>
+              </div>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="rounded-2xl bg-emerald-50/50 border border-emerald-100 p-4">
                 <h3 className="text-sm sm:text-base font-extrabold text-emerald-800 mb-3 flex items-center gap-1.5">
@@ -904,62 +960,6 @@ export function PackageDetailView({
             )}
           </section>
 
-          {/* Reviews */}
-          <section className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-sky-100 shadow-xs">
-            <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
-              <div>
-                <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#0066CC] uppercase">
-                  {lang === 'id' ? 'CERITA WISATAWAN' : 'GUEST STORIES'}
-                </p>
-                <h2 className="mt-0.5 text-lg sm:text-2xl font-extrabold text-[#0B2D48]">
-                  {lang === 'id' ? 'Ulasan Wisatawan' : 'Reviews'}
-                </h2>
-              </div>
-              <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#0B2D48] tabular-nums">
-                <Star className="w-4 h-4 text-[#FACC15] fill-[#FACC15]" />
-                <span>{enriched.rating.toFixed(1)}</span>
-                <span className="text-xs font-medium text-slate-500">
-                  ({enriched.reviewCount} {lang === 'id' ? 'ulasan' : 'reviews'})
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {enriched.reviews.map((rev) => (
-                <div
-                  key={rev.id}
-                  className="rounded-2xl bg-slate-50/70 border border-slate-100 p-3.5 flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="text-xs font-extrabold text-[#0B2D48]">
-                        {rev.author}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-600">
-                        <Star className="w-3 h-3 fill-[#FACC15] text-[#FACC15]" />
-                        {rev.rating}.0
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 mb-2">
-                      {rev.origin} · {rev.dateLabel[lang]}
-                    </p>
-                    <h3 className="text-xs font-extrabold text-[#0B2D48] mb-1">
-                      {rev.title[lang]}
-                    </h3>
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      {rev.comment[lang]}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-[11px] text-slate-400">
-              {lang === 'id'
-                ? 'Ulasan contoh ditampilkan pada mode pratinjau lokal.'
-                : 'Sample reviews shown in local preview mode.'}
-            </p>
-          </section>
-
           {/* Ask About This Tour (WhatsApp quick inquiry) */}
           <section className="bg-gradient-to-br from-[#EFF8FF] to-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-sky-100 shadow-xs">
             <h2 className="text-lg sm:text-xl font-extrabold text-[#0B2D48]">
@@ -1003,7 +1003,7 @@ export function PackageDetailView({
         </div>
 
         {/* RIGHT STICKY BOOKING SIDEBAR */}
-        <aside ref={bookingFormRef} className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20 scroll-mt-20">
+        <aside id="tour-booking" ref={bookingFormRef} className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20 scroll-mt-24">
           <form
             onSubmit={handleBook}
             className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-sky-100 shadow-lg space-y-4"
@@ -1013,11 +1013,16 @@ export function PackageDetailView({
                 <h2 className="text-lg sm:text-xl font-extrabold text-[#0B2D48]">
                   {t.booking.bookTitle}
                 </h2>
-                <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                  <span className="text-xl sm:text-2xl font-extrabold text-[#0066CC]">
-                    {formatRupiah(netPricePerPax)}
+                <div className="mt-1 tabular-nums">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-xl sm:text-2xl font-extrabold text-[#0066CC]">
+                      {netDualPrice.primary}
+                    </span>
+                    <span className="text-xs text-slate-500">{t.featured.perPax}</span>
+                  </div>
+                  <span className="block text-[11px] font-semibold text-slate-500 leading-tight">
+                    ≈ {netDualPrice.secondary} {t.featured.perPax}
                   </span>
-                  <span className="text-xs text-slate-500">{t.featured.perPax}</span>
                 </div>
               </div>
               {operator && (
@@ -1108,8 +1113,11 @@ export function PackageDetailView({
                       <span className="flex-1 min-w-0">
                         <span className="flex items-center justify-between gap-2 font-bold text-[#0B2D48]">
                           <span>{addon.label[lang]}</span>
-                          <span className="text-[#0066CC] tabular-nums whitespace-nowrap">
-                            +{formatRupiah(addon.pricePerPax)}
+                          <span className="text-[#0066CC] tabular-nums whitespace-nowrap text-right leading-tight">
+                            <span className="block">+{formatDualPrice(addon.pricePerPax, lang, usdRate).primary}</span>
+                            <span className="block text-[10px] font-medium text-slate-500">
+                              ≈ {formatDualPrice(addon.pricePerPax, lang, usdRate).secondary}
+                            </span>
                           </span>
                         </span>
                         <span className="block text-[10.5px] text-slate-500 mt-0.5">
@@ -1184,27 +1192,34 @@ export function PackageDetailView({
                 <span>
                   {t.booking.subtotal} ({guests}x)
                 </span>
-                <span>{formatRupiah(pricing.subtotal)}</span>
+                <span>{formatDualPrice(pricing.subtotal, lang, usdRate).primary}</span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>{t.booking.serviceFee}</span>
-                <span>{formatRupiah(pricing.serviceFeeTotal)}</span>
+                <span>{formatDualPrice(pricing.serviceFeeTotal, lang, usdRate).primary}</span>
               </div>
               {addonsTotal > 0 && (
                 <div className="flex justify-between text-slate-600">
                   <span>{lang === 'id' ? 'Fasilitas tambahan' : 'Add-ons'}</span>
-                  <span>{formatRupiah(addonsTotal)}</span>
+                  <span>{formatDualPrice(addonsTotal, lang, usdRate).primary}</span>
                 </div>
               )}
               {pricing.discountTotal > 0 && (
                 <div className="flex justify-between text-emerald-700 font-medium">
                   <span>{t.booking.discount}</span>
-                  <span>-{formatRupiah(pricing.discountTotal)}</span>
+                  <span>-{formatDualPrice(pricing.discountTotal, lang, usdRate).primary}</span>
                 </div>
               )}
-              <div className="pt-2 border-t border-slate-100 flex justify-between text-base font-extrabold text-[#0B2D48]">
+              <div className="pt-2 border-t border-slate-100 flex items-start justify-between text-base font-extrabold text-[#0B2D48]">
                 <span>{t.booking.grandTotal}</span>
-                <span className="text-[#0066CC]">{formatRupiah(displayGrandTotal)}</span>
+                <div className="text-right">
+                  <span className="block text-[#0066CC] leading-tight">
+                    {grandTotalDualPrice.primary}
+                  </span>
+                  <span className="block text-[11px] font-semibold text-slate-500 leading-tight mt-0.5">
+                    ≈ {grandTotalDualPrice.secondary}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -1311,9 +1326,14 @@ export function PackageDetailView({
                       </h3>
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="text-xs sm:text-sm font-extrabold text-[#0066CC] tabular-nums">
-                        {formatRupiah(itemNet)}
-                      </span>
+                      <div className="tabular-nums leading-tight">
+                        <span className="block text-xs sm:text-sm font-extrabold text-[#0066CC]">
+                          {formatDualPrice(itemNet, lang, usdRate, item.priceUsdOverride).primary}
+                        </span>
+                        <span className="block text-[10px] font-semibold text-slate-500">
+                          ≈ {formatDualPrice(itemNet, lang, usdRate, item.priceUsdOverride).secondary}
+                        </span>
+                      </div>
                       <button
                         type="button"
                         onClick={() => onNavigate({ page: 'package-detail', slug: item.slug })}
@@ -1340,7 +1360,10 @@ export function PackageDetailView({
             {lang === 'id' ? 'Total estimasi' : 'Estimated total'}
           </span>
           <span className="block text-sm font-extrabold text-[#0066CC] tabular-nums leading-tight mt-0.5">
-            {formatRupiah(displayGrandTotal)}
+            {grandTotalDualPrice.primary}
+          </span>
+          <span className="block text-[10px] font-semibold text-slate-500 tabular-nums leading-tight">
+            ≈ {grandTotalDualPrice.secondary}
           </span>
         </div>
         <button

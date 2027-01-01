@@ -51,31 +51,61 @@ export function getEnrichedTourDetails(
   pkg: TourPackage,
   destination?: Destination
 ): EnrichedTourDetails {
-  const gallery: EnrichedTourDetails['gallery'] = [
-    {
-      url: pkg.imageUrl,
+  const gallery: EnrichedTourDetails['gallery'] = [];
+  const pushUnique = (url: string | null, caption?: BilingualText) => {
+    if (!url && gallery.length > 0) return;
+    if (url && gallery.some((g) => g.url === url)) return;
+    gallery.push({
+      url,
       fallbackTheme: pkg.imageFallbackTheme,
-      caption: { id: pkg.title.id, en: pkg.title.en },
-    },
-  ];
+      caption: caption ?? {
+        id: `Galeri ${pkg.title.id}`,
+        en: `${pkg.title.en} Gallery`,
+      },
+    });
+  };
 
-  const extraUrls = [
-    ...(destination?.gallery ?? []),
-    ASSETS.heroRajaAmpat,
-    ASSETS.destRajaAmpat,
-    ASSETS.footerGazebo,
-    ASSETS.destBiak,
-  ];
-  for (const url of extraUrls) {
-    if (gallery.length >= 5) break;
-    if (url && !gallery.some((g) => g.url === url)) {
+  if (pkg.imageUrl) {
+    pushUnique(pkg.imageUrl, { id: pkg.title.id, en: pkg.title.en });
+  }
+
+  if (Array.isArray(pkg.gallery)) {
+    // Super Admin explicitly manages this package's gallery (empty array means no extra gallery photos)
+    pkg.gallery.forEach((url, idx) => {
+      if (url) {
+        pushUnique(url, {
+          id: `${pkg.title.id} — Foto ${idx + 1}`,
+          en: `${pkg.title.en} — Photo ${idx + 1}`,
+        });
+      }
+    });
+    if (gallery.length === 0) {
       gallery.push({
-        url,
+        url: null,
         fallbackTheme: pkg.imageFallbackTheme,
-        caption: {
-          id: `Panorama ${destination?.name ?? 'Papua'}`,
-          en: `${destination?.name ?? 'Papua'} Panorama`,
-        },
+        caption: { id: pkg.title.id, en: pkg.title.en },
+      });
+    }
+  } else {
+    if (gallery.length === 0) {
+      gallery.push({
+        url: pkg.imageUrl,
+        fallbackTheme: pkg.imageFallbackTheme,
+        caption: { id: pkg.title.id, en: pkg.title.en },
+      });
+    }
+    const extraUrls = [
+      ...(destination?.gallery ?? []),
+      ASSETS.heroRajaAmpat,
+      ASSETS.destRajaAmpat,
+      ASSETS.footerGazebo,
+      ASSETS.destBiak,
+    ];
+    for (const url of extraUrls) {
+      if (gallery.length >= 5) break;
+      pushUnique(url, {
+        id: `Panorama ${destination?.name ?? 'Papua'}`,
+        en: `${destination?.name ?? 'Papua'} Panorama`,
       });
     }
   }
@@ -247,7 +277,7 @@ export function getEnrichedTourDetails(
         en: `Is ${pkg.title.en} suitable for first-timers or families?`,
       },
       answer: {
-        id: 'Ya, seluruh rute didampingi pemandu lokal berpengalaman dan ritme perjalanan dapat disesuaikan dengan kenyamanan peserta, terutama untuk Private Trip.',
+        id: 'Ya, seluruh rute didampingi pemandu lokal berpengalaman dan ritme perjalanan dapat disesuaikan dengan kenyamanan peserta untuk rombongan maupun keluarga.',
         en: 'Yes, all routes are led by experienced local guides and the pace adapts comfortably for beginners and families.',
       },
     },
@@ -348,7 +378,7 @@ export function getEnrichedTourDetails(
     spots,
     activities,
     tags: [
-      pkg.tripType === 'open_trip' ? '#OpenTrip' : '#PrivateTrip',
+      `#${pkg.tripType.replace(/_/g, '')}`,
       `#${(destination?.name ?? 'Papua').replace(/\s+/g, '')}`,
       '#ExplorePapua',
       isMarine ? '#MarineLife' : '#CultureTrip',

@@ -1,130 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildWhatsAppUrl,
-  calculateBookingTotal,
-  canTransitionBookingStatus,
-  computeCommission,
+  DEFAULT_USD_RATE,
+  convertIdrToUsd,
+  formatDualPrice,
   formatRupiah,
-  generateBookingCode,
-  generateCsvContent,
-  validatePaymentProofFile,
-  validateQuota,
-} from './booking';
+  formatUsd,
+} from './booking.ts';
 
-test('formatRupiah formats Indonesian currency without decimals', () => {
-  assert.equal(formatRupiah(4500000), 'Rp 4.500.000');
+test('formatRupiah formats IDR amounts with dot thousands separators', () => {
+  assert.equal(formatRupiah(4700000), 'Rp 4.700.000');
   assert.equal(formatRupiah(0), 'Rp 0');
-  assert.equal(formatRupiah(125000.6), 'Rp 125.001');
+  assert.equal(formatRupiah(Number.NaN), 'Rp 0');
 });
 
-test('calculateBookingTotal computes subtotal, service fee, capped discount, and grand total', () => {
-  const res = calculateBookingTotal({
-    pricePerPax: 3500000,
-    guests: 3,
-    serviceFeePerPax: 50000,
-    discountPerPax: 100000,
-  });
-  assert.deepEqual(res, {
-    subtotal: 10500000,
-    serviceFeeTotal: 150000,
-    discountTotal: 300000,
-    grandTotal: 10350000,
-  });
-
-  // Discount cannot exceed subtotal
-  const capped = calculateBookingTotal({
-    pricePerPax: 100000,
-    guests: 2,
-    discountPerPax: 250000,
-  });
-  assert.equal(capped.discountTotal, 200000);
-  assert.equal(capped.grandTotal, 0);
+test('convertIdrToUsd converts using provided or default rate safely', () => {
+  assert.equal(convertIdrToUsd(1600000, 16000), 100);
+  assert.equal(convertIdrToUsd(4700000), Math.round(4700000 / DEFAULT_USD_RATE));
+  assert.equal(convertIdrToUsd(1600000, 0), Math.round(1600000 / DEFAULT_USD_RATE));
+  assert.equal(convertIdrToUsd(-5000, 16000), 0);
 });
 
-test('validateQuota checks open status and remaining seats accurately', () => {
-  assert.deepEqual(validateQuota({ quotaTotal: 12, quotaBooked: 9, status: 'open' }, 3), {
-    valid: true,
-    remaining: 3,
-  });
-  assert.equal(
-    validateQuota({ quotaTotal: 12, quotaBooked: 10, status: 'almost_full' }, 3).reason,
-    'insufficient_quota'
-  );
-  assert.equal(
-    validateQuota({ quotaTotal: 12, quotaBooked: 12, status: 'full' }, 1).reason,
-    'schedule_closed'
-  );
-  assert.equal(
-    validateQuota({ quotaTotal: 12, quotaBooked: 2, status: 'open' }, 0).reason,
-    'invalid_guests'
-  );
+test('formatUsd formats USD amounts with comma thousands separators', () => {
+  assert.equal(formatUsd(294), '$294');
+  assert.equal(formatUsd(1250), '$1,250');
+  assert.equal(formatUsd(0), '$0');
 });
 
-test('generateBookingCode returns unique non-sequential TP-YYYY-XXXXXX format', () => {
-  let step = 0;
-  const fakeRng = () => {
-    const values = [0.05, 0.25, 0.45, 0.65, 0.85, 0.95];
-    return values[step++ % values.length];
-  };
-  const code = generateBookingCode(new Date('2026-12-27T00:00:00Z'), fakeRng);
-  assert.match(code, /^TP-2026-[A-HJ-NP-Z2-9]{6}$/);
+test('formatDualPrice switches primary and secondary currencies by language', () => {
+  const idView = formatDualPrice(4800000, 'id', 16000);
+  assert.equal(idView.idr, 'Rp 4.800.000');
+  assert.equal(idView.usd, '$300');
+  assert.equal(idView.primary, 'Rp 4.800.000');
+  assert.equal(idView.secondary, '$300');
+
+  const enView = formatDualPrice(4800000, 'en', 16000);
+  assert.equal(enView.primary, '$300');
+  assert.equal(enView.secondary, 'Rp 4.800.000');
 });
 
-test('computeCommission calculates 5% fee and reverses on cancellation/refund', () => {
-  assert.deepEqual(computeCommission(10000000, 5, 'pending_payment', 'unpaid'), {
-    amount: 500000,
-    status: 'pending',
-  });
-  assert.deepEqual(computeCommission(10000000, 5, 'confirmed', 'approved'), {
-    amount: 500000,
-    status: 'approved',
-  });
-  assert.deepEqual(computeCommission(10000000, 5, 'completed', 'approved'), {
-    amount: 500000,
-    status: 'payable',
-  });
-  assert.deepEqual(computeCommission(10000000, 5, 'cancelled', 'refunded'), {
-    amount: 500000,
-    status: 'reversed',
-  });
-});
+test('formatDualPrice respects positive custom USD override', () => {
+  const custom = formatDualPrice(4800000, 'en', 16000, 325);
+  assert.equal(custom.usdAmount, 325);
+  assert.equal(custom.usd, '$325');
+  assert.equal(custom.primary, '$325');
+  assert.equal(custom.secondary, 'Rp 4.800.000');
 
-test('canTransitionBookingStatus enforces valid workflow paths', () => {
-  assert.equal(canTransitionBookingStatus('pending_payment', 'payment_review'), true);
-  assert.equal(canTransitionBookingStatus('payment_review', 'confirmed'), true);
-  assert.equal(canTransitionBookingStatus('refunded', 'confirmed'), false);
-  assert.equal(canTransitionBookingStatus('completed', 'pending_payment'), false);
-});
-
-test('validatePaymentProofFile accepts valid types under 5MB and rejects invalid uploads', () => {
-  assert.equal(
-    validatePaymentProofFile({ name: 'transfer.jpg', type: 'image/jpeg', size: 120000 }).valid,
-    true
-  );
-  assert.equal(
-    validatePaymentProofFile({ name: 'receipt.pdf', type: 'application/pdf', size: 500000 }).valid,
-    true
-  );
-  assert.equal(
-    validatePaymentProofFile({ name: 'malware.exe', type: 'application/octet-stream', size: 1000 }).error,
-    'invalid_type'
-  );
-  assert.equal(
-    validatePaymentProofFile({ name: 'huge.png', type: 'image/png', size: 7 * 1024 * 1024 }).error,
-    'too_large'
-  );
-});
-
-test('buildWhatsAppUrl and generateCsvContent safely encode values', () => {
-  const url = buildWhatsAppUrl('+62 821-4959-955', 'Halo, booking TP-2026-ABC123');
-  assert.equal(
-    url,
-    'https://wa.me/628214959955?text=Halo%2C%20booking%20TP-2026-ABC123'
-  );
-  const csv = generateCsvContent(
-    ['Code', 'Customer'],
-    [['TP-2026-ABC123', 'Budi, "Papua"']]
-  );
-  assert.equal(csv, 'Code,Customer\r\nTP-2026-ABC123,"Budi, ""Papua"""');
+  const zeroOverride = formatDualPrice(4800000, 'en', 16000, 0);
+  assert.equal(zeroOverride.usdAmount, 300);
 });

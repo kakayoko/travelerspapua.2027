@@ -29,9 +29,12 @@ export function Footer({ lang, settings, onNavigate }: FooterProps) {
 
   const navLinks: Array<{ label: string; action: () => void }> = [
     { label: t.nav.destinations, action: () => onNavigate({ page: 'destinations' }) },
-    { label: t.nav.openTrip, action: () => onNavigate({ page: 'packages', tripType: 'open_trip' }) },
-    { label: t.nav.privateTrip, action: () => onNavigate({ page: 'packages', tripType: 'private_trip' }) },
-    { label: 'Speedboat', action: () => onNavigate({ page: 'speedboat' }) },
+    { label: 'Group Tours', action: () => onNavigate({ page: 'packages', tripType: 'group_tours' }) },
+    { label: 'Underwater Tours', action: () => onNavigate({ page: 'packages', tripType: 'underwater_tours' }) },
+    { label: 'Culture Tours', action: () => onNavigate({ page: 'packages', tripType: 'culture_tours' }) },
+    { label: 'Trekking Tours', action: () => onNavigate({ page: 'packages', tripType: 'trekking_tours' }) },
+    { label: 'Wildlife / Nature', action: () => onNavigate({ page: 'packages', tripType: 'wildlife_nature_tours' }) },
+    { label: t.nav.about, action: () => onNavigate({ page: 'about' }) },
     { label: t.nav.blog, action: () => onNavigate({ page: 'blog' }) },
     { label: t.footer.faq, action: () => onNavigate({ page: 'faq' }) },
     { label: t.nav.contact, action: () => onNavigate({ page: 'contact' }) },
@@ -176,12 +179,11 @@ export function Footer({ lang, settings, onNavigate }: FooterProps) {
             </span>
           </div>
 
-          {/* Row 3: Minimal copyright & prototype note */}
+          {/* Row 3: Minimal copyright */}
           <div className="pt-2.5 border-t border-white/8 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[11px] text-sky-200/60">
             <p>
               &copy; {new Date().getFullYear()} {settings.platformName}. {t.footer.rights}
             </p>
-            <p className="sm:text-right max-w-xl">{t.demoNotice}</p>
           </div>
         </div>
       </div>

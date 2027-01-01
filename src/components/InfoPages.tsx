@@ -9,60 +9,99 @@ import {
   Phone,
   X,
 } from 'lucide-react';
-import type { Article, FaqItem, Language, PlatformSettings } from '../types';
+import type { AppRoute, Article, FaqItem, Language, PlatformSettings } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
 import { buildWhatsAppUrl } from '../utils/booking';
 import { ResilientImage } from './Icons';
 
-export function AboutPage({ lang }: { lang: Language }) {
+export function AboutPage({
+  lang,
+  settings,
+  onNavigate,
+}: {
+  lang: Language;
+  settings?: PlatformSettings;
+  onNavigate?: (route: AppRoute) => void;
+}) {
+  const about = settings?.aboutPage;
+  const kicker = about?.kicker?.[lang] || (lang === 'id' ? 'TENTANG KAMI' : 'ABOUT US');
+  const title =
+    about?.title?.[lang] ||
+    (lang === 'id'
+      ? 'Jelajahi Jejak Tersembunyi Papua, Indonesia'
+      : 'Explore the Hidden Trails of Papua, Indonesia');
+  const body =
+    about?.body?.[lang] ||
+    (lang === 'id'
+      ? 'Hi, kami TravelersPapua — berlokasi di Sorong, Papua Barat Daya, Indonesia.\n\nKami memberikan informasi dan akan menemani Anda untuk berkunjung serta menjelajahi keindahan Papua Barat Daya di berbagai kota dan destinasi di dalamnya. Dapatkan inspirasi dari berbagai kemungkinan wisata di Papua Barat Daya yang kami tawarkan. Kami dengan senang hati akan mengatur perjalanan Anda.'
+      : 'Hi, we are TravelersPapua — based in Sorong, Southwest Papua, Indonesia.\n\nWe provide trusted local guidance and accompany you in exploring the beauty of Southwest Papua across its cities, islands, and hidden trails. Get inspired by the wide range of tours we offer and we will be happy to arrange your journey.');
+  const cards = about?.cards ?? [];
+
+  const tourCategories: Array<{ slug: string; label: string }> = [
+    { slug: 'group_tours', label: 'Group Tours' },
+    { slug: 'underwater_tours', label: 'Underwater Tours' },
+    { slug: 'culture_tours', label: 'Culture Tours' },
+    { slug: 'trekking_tours', label: 'Trekking Tours' },
+    { slug: 'wildlife_nature_tours', label: 'Wildlife / Nature Tours' },
+  ];
+
   return (
-    <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-      <div>
-        <p className="text-xs font-extrabold tracking-[0.14em] text-[#0066CC]">
-          {lang === 'id' ? 'TENTANG KAMI' : 'ABOUT US'}
-        </p>
-        <h1 className="mt-2 text-3xl sm:text-4xl font-extrabold text-[#0B2D48]">
-          {lang === 'id'
-            ? 'Menghubungkan Wisatawan dengan Operator Lokal Papua'
-            : 'Connecting Travelers with Local Papua Operators'}
-        </h1>
-        <p className="mt-4 text-slate-700 leading-relaxed">
-          {lang === 'id'
-            ? 'TravelersPapua adalah marketplace perjalanan dan open trip untuk seluruh wilayah 6 provinsi di Tanah Papua. Kami percaya pariwisata terbaik lahir dari informasi yang jelas, operator lokal yang terkelola, proses booking yang mudah, dan dampak ekonomi nyata bagi masyarakat setempat.'
-            : 'TravelersPapua is a travel and open-trip marketplace spanning all 6 provinces of Papua. We connect travelers with verified local operators through clear information, straightforward booking, and meaningful community impact.'}
-        </p>
+    <div className="max-w-[1040px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-5 sm:space-y-6">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-sky-100 shadow-xs p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+        <div className="md:col-span-7 space-y-3">
+          <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#0066CC]">{kicker}</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B2D48] leading-tight">
+            {title}
+          </h1>
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#005BB5] bg-sky-50 border border-sky-100 rounded-full px-3 py-1">
+            <MapPin className="w-3.5 h-3.5" />
+            <span>Sorong, Papua Barat Daya, Indonesia</span>
+          </p>
+          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+            {body}
+          </p>
+          {onNavigate && (
+            <div className="pt-1 flex flex-wrap gap-1.5">
+              {tourCategories.map((cat) => (
+                <button
+                  key={cat.slug}
+                  type="button"
+                  onClick={() => onNavigate({ page: 'packages', tripType: cat.slug })}
+                  className="px-3 py-1.5 rounded-full bg-sky-50 hover:bg-[#0066CC] text-[#0B3B73] hover:text-white border border-sky-200/80 text-[11px] font-bold transition-colors cursor-pointer"
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {about?.heroImageUrl && (
+          <div className="md:col-span-5 rounded-2xl overflow-hidden border border-sky-100 h-48 sm:h-60">
+            <ResilientImage
+              src={about.heroImageUrl}
+              alt={title}
+              fallbackTheme="ocean"
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {[
-          {
-            title: lang === 'id' ? 'Model Bisnis Hybrid' : 'Hybrid Marketplace',
-            desc:
-              lang === 'id'
-                ? 'Platform mengelola paket pilihan sekaligus membuka ruang bagi operator dan agen lokal terverifikasi.'
-                : 'Curated platform packages alongside verified independent local operators and agents.',
-          },
-          {
-            title: lang === 'id' ? 'Cakupan 6 Provinsi' : '6 Papua Provinces',
-            desc:
-              lang === 'id'
-                ? 'Prioritas awal Raja Ampat & Sorong, berkembang ke Biak, Wamena, Nabire, Kaimana, Jayapura, dan Merauke.'
-                : 'Starting from Raja Ampat & Sorong, expanding across Biak, Wamena, Nabire, Kaimana, Jayapura, and Merauke.',
-          },
-          {
-            title: lang === 'id' ? 'Siap cPanel & PHP Native' : 'cPanel PHP Native Ready',
-            desc:
-              lang === 'id'
-                ? 'Frontend React ringan ini dirancang terpisah dari REST API PHP Native + MySQL untuk hosting cPanel Flaz Cloud.'
-                : 'Lightweight React frontend decoupled for PHP Native REST API + MySQL deployment on Flaz Cloud cPanel.',
-          },
-        ].map((item) => (
-          <div key={item.title} className="bg-white rounded-2xl p-6 border border-sky-100 shadow-sm">
-            <h2 className="text-base font-extrabold text-[#0B2D48]">{item.title}</h2>
-            <p className="mt-2 text-sm text-slate-600 leading-relaxed">{item.desc}</p>
-          </div>
-        ))}
-      </div>
+      {cards.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+          {cards.map((item) => (
+            <div key={item.id} className="bg-white rounded-2xl p-4 sm:p-5 border border-sky-100 shadow-xs">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#0B2D48]">
+                {item.title[lang]}
+              </h2>
+              <p className="mt-1.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {item.description[lang]}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -436,36 +475,36 @@ export function PoliciesPage({
         {tab === 'terms' && (
           <>
             <h1 className="text-2xl font-extrabold text-[#0B2D48]">{t.footer.terms}</h1>
-            <p>
-              {lang === 'id'
-                ? 'Setiap pemesanan memiliki kode referensi unik dan batas waktu pembayaran manual. Kuota tidak dianggap terkonfirmasi sebelum server memvalidasi ketersediaan dan pembayaran diverifikasi admin.'
-                : 'Every booking receives a unique reference code and manual payment deadline. Seats are only confirmed after server quota validation and admin payment verification.'}
+            <p className="whitespace-pre-line">
+              {settings.policiesContent?.terms?.[lang] ||
+                (lang === 'id'
+                  ? 'Setiap pemesanan memiliki kode referensi unik dan batas waktu pembayaran manual.'
+                  : 'Every booking receives a unique reference code and manual payment deadline.')}
             </p>
-            <p>
+            <p className="text-xs text-slate-500">
               {lang === 'id'
-                ? `Komisi standar platform untuk mitra operator/agen adalah ${settings.defaultCommissionRatePercent}% dari nilai dasar paket sebelum biaya tambahan dan refund.`
-                : `Default platform commission for partner operators/agents is ${settings.defaultCommissionRatePercent}% of base package price prior to additional fees and refunds.`}
+                ? `Komisi standar platform untuk mitra operator/agen adalah ${settings.defaultCommissionRatePercent}% dari nilai dasar paket.`
+                : `Default platform commission for partner operators/agents is ${settings.defaultCommissionRatePercent}% of base package price.`}
             </p>
           </>
         )}
         {tab === 'privacy' && (
           <>
             <h1 className="text-2xl font-extrabold text-[#0B2D48]">{t.footer.privacy}</h1>
-            <p>
-              {lang === 'id'
-                ? 'Platform hanya mengumpulkan data minimum yang diperlukan untuk keperluan pemesanan dan operasional perjalanan. Bukti transfer dan dokumen identitas dibatasi aksesnya hanya untuk petugas berwenang dan tidak dibagikan kepada operator lain.'
-                : 'We collect only the minimum data needed to fulfill bookings. Transfer proofs and verification documents are strictly restricted to authorized personnel and never exposed to unrelated operators.'}
+            <p className="whitespace-pre-line">
+              {settings.policiesContent?.privacy?.[lang] ||
+                (lang === 'id'
+                  ? 'Platform hanya mengumpulkan data minimum yang diperlukan untuk keperluan pemesanan dan operasional perjalanan.'
+                  : 'We collect only the minimum data needed to fulfill bookings.')}
             </p>
           </>
         )}
         {tab === 'cancellation' && (
           <>
             <h1 className="text-2xl font-extrabold text-[#0B2D48]">{t.footer.cancellation}</h1>
-            <p>{settings.defaultCancellationPolicy[lang]}</p>
-            <p>
-              {lang === 'id'
-                ? 'Setiap pembatalan atau refund akan otomatis membalikkan status komisi terkait dan tercatat dalam audit log sistem.'
-                : 'Every cancellation or refund automatically reverses the associated commission record and logs an audit entry.'}
+            <p className="whitespace-pre-line">
+              {settings.policiesContent?.cancellation?.[lang] ||
+                settings.defaultCancellationPolicy[lang]}
             </p>
           </>
         )}

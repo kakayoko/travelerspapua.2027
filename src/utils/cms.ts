@@ -1,4 +1,4 @@
-import type { PlatformSettings, User, UserRole } from '../types';
+import type { Language, PlatformSettings, TripCategory, User, UserRole } from '../types';
 
 const ALLOWED_IMAGE_MIME = new Set([
   'image/png',
@@ -99,11 +99,73 @@ export function mergeSettingsWithDefaults(
           sub: { ...defaults.ctaBanner!.sub, ...override.ctaBanner.sub },
         }
       : defaults.ctaBanner,
-    bankAccounts:
-      Array.isArray(override.bankAccounts) && override.bankAccounts.length > 0
-        ? override.bankAccounts
-        : defaults.bankAccounts,
+    aboutPage: override.aboutPage
+      ? {
+          ...defaults.aboutPage!,
+          ...override.aboutPage,
+          kicker: { ...defaults.aboutPage!.kicker, ...override.aboutPage.kicker },
+          title: { ...defaults.aboutPage!.title, ...override.aboutPage.title },
+          body: { ...defaults.aboutPage!.body, ...override.aboutPage.body },
+          cards: Array.isArray(override.aboutPage.cards)
+            ? override.aboutPage.cards
+            : defaults.aboutPage!.cards,
+        }
+      : defaults.aboutPage,
+    policiesContent: override.policiesContent
+      ? {
+          terms: { ...defaults.policiesContent!.terms, ...override.policiesContent.terms },
+          privacy: { ...defaults.policiesContent!.privacy, ...override.policiesContent.privacy },
+          cancellation: {
+            ...defaults.policiesContent!.cancellation,
+            ...override.policiesContent.cancellation,
+          },
+        }
+      : defaults.policiesContent,
+    bankAccounts: Array.isArray(override.bankAccounts)
+      ? override.bankAccounts
+      : defaults.bankAccounts,
   };
+}
+
+export function moveGalleryItem(gallery: string[], fromIndex: number, toIndex: number): string[] {
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= gallery.length ||
+    toIndex >= gallery.length ||
+    fromIndex === toIndex
+  ) {
+    return gallery;
+  }
+  const next = [...gallery];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
+export function removeGalleryItem(gallery: string[], index: number): string[] {
+  if (index < 0 || index >= gallery.length) return gallery;
+  return gallery.filter((_, idx) => idx !== index);
+}
+
+export function getCategoryLabel(
+  categories: TripCategory[],
+  slug: string,
+  lang: Language,
+  fallback?: string
+): string {
+  const found = categories.find((c) => c.slug === slug);
+  if (found) return found.name[lang] || found.name.id || slug;
+  if (fallback) return fallback;
+  const defaults: Record<string, string> = {
+    group_tours: 'Group Tours',
+    underwater_tours: 'Underwater Tours',
+    culture_tours: 'Culture Tours',
+    trekking_tours: 'Trekking Tours',
+    wildlife_nature_tours: 'Wildlife / Nature Tours',
+  };
+  if (defaults[slug]) return defaults[slug];
+  return slug;
 }
 
 /**

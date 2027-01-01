@@ -30,15 +30,18 @@ import type {
   Operator,
   PlatformSettings,
   TourPackage,
+  TripCategory,
   TripType,
 } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
 import { ASSETS } from '../data/seedData';
 import {
   buildWhatsAppUrl,
-  formatRupiah,
+  DEFAULT_USD_RATE,
+  formatDualPrice,
   getRemainingQuota,
 } from '../utils/booking';
+import { getCategoryLabel } from '../utils/cms';
 import {
   formatShortDate,
   getGoogleMapsLink,
@@ -48,7 +51,7 @@ import { PapuaMap } from './PapuaMap';
 
 const DEST_WISHLIST_KEY = 'travelerspapua_dest_wishlist_v1';
 
-const CATEGORY_LABELS: Record<Destination['category'], BilingualText> = {
+const CATEGORY_FALLBACK_LABELS: Record<string, BilingualText> = {
   marine: { id: 'Bahari & Diving', en: 'Marine & Diving' },
   island: { id: 'Pulau & Pantai', en: 'Islands & Beaches' },
   culture: { id: 'Budaya', en: 'Culture' },
@@ -62,6 +65,7 @@ export interface DestinationDetailViewProps {
   relatedPackages: TourPackage[];
   allDestinations: Destination[];
   operators: Operator[];
+  categories?: TripCategory[];
   settings: PlatformSettings;
   onNavigate: (route: AppRoute) => void;
 }
@@ -72,28 +76,30 @@ export function DestinationDetailView({
   relatedPackages,
   allDestinations,
   operators,
+  categories = [],
   settings,
   onNavigate,
 }: DestinationDetailViewProps) {
+  const destCategoryLabel = getCategoryLabel(
+    categories,
+    destination.category,
+    lang,
+    CATEGORY_FALLBACK_LABELS[destination.category]?.[lang] ?? destination.category
+  );
   const t = TRANSLATIONS[lang];
+  const usdRate = settings.usdExchangeRate || DEFAULT_USD_RATE;
   const tripsSectionRef = useRef<HTMLElement | null>(null);
 
   const publishedPackages = useMemo(
     () => relatedPackages.filter((p) => p.published),
     [relatedPackages]
   );
-  const openTrips = useMemo(
-    () => publishedPackages.filter((p) => p.tripType === 'open_trip'),
-    [publishedPackages]
-  );
-  const privateTrips = useMemo(
-    () => publishedPackages.filter((p) => p.tripType === 'private_trip'),
+  const uniqueCategoryCount = useMemo(
+    () => new Set(publishedPackages.map((p) => p.tripType)).size,
     [publishedPackages]
   );
 
-  const [tripFilter, setTripFilter] = useState<'open_trip' | 'private_trip' | 'all'>(
-    openTrips.length > 0 ? 'open_trip' : 'all'
-  );
+  const [tripFilter, setTripFilter] = useState<TripType | 'all'>('all');
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [overviewExpanded, setOverviewExpanded] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
@@ -110,7 +116,7 @@ export function DestinationDetailView({
   });
 
   useEffect(() => {
-    setTripFilter(openTrips.length > 0 ? 'open_trip' : 'all');
+    setTripFilter('all');
     setLightboxIdx(null);
     setOverviewExpanded(false);
     setOpenFaqIdx(0);
@@ -120,7 +126,7 @@ export function DestinationDetailView({
     } catch {
       setWishlisted(false);
     }
-  }, [destination.id, destination.slug, openTrips.length]);
+  }, [destination.id, destination.slug, publishedPackages.length]);
 
   const gallery = useMemo(() => {
     const list: Array<{
@@ -202,10 +208,33 @@ export function DestinationDetailView({
   };
 
   const filteredTrips = useMemo(() => {
-    if (tripFilter === 'open_trip') return openTrips;
-    if (tripFilter === 'private_trip') return privateTrips;
-    return publishedPackages;
-  }, [tripFilter, openTrips, privateTrips, publishedPackages]);
+    if (tripFilter === 'all') return publishedPackages;
+    return publishedPackages.filter((p) => p.tripType === tripFilter);
+  }, [tripFilter, publishedPackages]);
+
+  const tripFilterTabs = useMemo(() => {
+    const typeSlugs = new Set<string>(publishedPackages.map((p) => p.tripType));
+    const ordered: Array<[TripType | 'all', string]> = [];
+    const activeTypes = categories
+      .filter((c) => c.group === 'trip_type' && c.active)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    ordered.push(['all', `${t.common.all} (${publishedPackages.length})`]);
+    if (activeTypes.length > 0) {
+      for (const cat of activeTypes) {
+        const count = publishedPackages.filter((p) => p.tripType === cat.slug).length;
+        if (count > 0) {
+          ordered.push([cat.slug, `${cat.name[lang] || cat.name.id} (${count})`]);
+          typeSlugs.delete(cat.slug);
+        }
+      }
+      for (const extraSlug of typeSlugs) {
+        const count = publishedPackages.filter((p) => p.tripType === extraSlug).length;
+        ordered.push([extraSlug, `${getCategoryLabel(categories, extraSlug, lang)} (${count})`]);
+      }
+    }
+    return ordered;
+  }, [categories, publishedPackages, lang, t]);
 
   const lowestNetPrice = useMemo(() => {
     if (!publishedPackages.length) return destination.priceFrom;
@@ -220,12 +249,12 @@ export function DestinationDetailView({
     () => [
       {
         question: {
-          id: `Apakah bisa ikut Open Trip ${destination.name} sendirian (solo traveler)?`,
-          en: `Can I join a ${destination.name} Open Trip solo?`,
+          id: `Apakah bisa ikut tour ${destination.name} sendirian (solo traveler)?`,
+          en: `Can I join a ${destination.name} tour solo?`,
         },
         answer: {
-          id: `Bisa! Seluruh Open Trip di ${destination.name} menerima peserta mulai dari 1 orang (min. 1 pax). Anda akan digabung bersama peserta lain sesuai jadwal keberangkatan.`,
-          en: `Yes! All Open Trips in ${destination.name} accept solo travelers starting from 1 guest and pair you with the scheduled group.`,
+          id: `Bisa! Seluruh pilihan Group Tours di ${destination.name} menerima peserta mulai dari 1 orang (min. 1 pax). Anda akan digabung bersama peserta lain sesuai jadwal keberangkatan.`,
+          en: `Yes! All Group Tours in ${destination.name} accept solo travelers starting from 1 guest and pair you with the scheduled group.`,
         },
       },
       {
@@ -240,8 +269,8 @@ export function DestinationDetailView({
       },
       {
         question: {
-          id: `Bagaimana cara memilih dan memesan jadwal Open Trip di ${destination.name}?`,
-          en: `How do I book an Open Trip schedule in ${destination.name}?`,
+          id: `Bagaimana cara memilih dan memesan jadwal tour di ${destination.name}?`,
+          en: `How do I book a tour schedule in ${destination.name}?`,
         },
         answer: {
           id: 'Klik tombol "Lihat Detail" pada paket pilihan Anda di atas, pilih tanggal keberangkatan yang tersedia, lalu ikuti langkah pemesanan dan verifikasi transfer manual.',
@@ -261,8 +290,8 @@ export function DestinationDetailView({
         rating: 5,
         dateLabel: { id: '3 minggu lalu', en: '3 weeks ago' },
         title: {
-          id: `Open Trip ${destination.name} seru & terorganisir`,
-          en: `Well-organized ${destination.name} Open Trip`,
+          id: `Tour ${destination.name} seru & terorganisir`,
+          en: `Well-organized ${destination.name} Tour`,
         },
         comment: {
           id: `Berangkat sendirian tetap nyaman karena rombongan ramah dan jadwal di ${destination.name} tertata rapi. Pemandu lokal juga sangat informatif.`,
@@ -280,8 +309,8 @@ export function DestinationDetailView({
           en: 'Clear package options & pricing',
         },
         comment: {
-          id: `Senang sekali semua pilihan Open Trip di ${destination.name} terkumpul di satu halaman, tinggal bandingkan tanggal, kuota, dan durasinya.`,
-          en: `Loved having every ${destination.name} Open Trip gathered on one page to compare dates, seats, and durations easily.`,
+          id: `Senang sekali semua pilihan tour di ${destination.name} terkumpul di satu halaman, tinggal bandingkan tanggal, kuota, dan durasinya.`,
+          en: `Loved having every ${destination.name} tour gathered on one page to compare dates, seats, and durations easily.`,
         },
       },
       {
@@ -310,14 +339,14 @@ export function DestinationDetailView({
   const waGeneralUrl = buildWhatsAppUrl(
     settings.whatsappNumber,
     lang === 'id'
-      ? `Halo TravelersPapua, saya ingin bertanya tentang Open Trip di kota ${destination.name}.`
-      : `Hello TravelersPapua, I would like to ask about Open Trips in ${destination.name}.`
+      ? `Halo TravelersPapua, saya ingin bertanya tentang paket tour di ${destination.name}.`
+      : `Hello TravelersPapua, I would like to ask about tours in ${destination.name}.`
   );
 
   const enquiryMessage =
     lang === 'id'
-      ? `Halo TravelersPapua, saya ${enquiryName.trim() || 'wisatawan'}. Pertanyaan untuk Open Trip di ${destination.name}: ${enquiryMsg.trim() || 'Mohon info jadwal dan ketersediaan kursi terbaru.'}`
-      : `Hello TravelersPapua, I am ${enquiryName.trim() || 'a traveler'}. Question about Open Trips in ${destination.name}: ${enquiryMsg.trim() || 'Please share the latest schedule and seat availability.'}`;
+      ? `Halo TravelersPapua, saya ${enquiryName.trim() || 'wisatawan'}. Pertanyaan untuk paket tour di ${destination.name}: ${enquiryMsg.trim() || 'Mohon info jadwal dan ketersediaan kursi terbaru.'}`
+      : `Hello TravelersPapua, I am ${enquiryName.trim() || 'a traveler'}. Question about tours in ${destination.name}: ${enquiryMsg.trim() || 'Please share the latest schedule and seat availability.'}`;
   const enquiryWaUrl = buildWhatsAppUrl(settings.whatsappNumber, enquiryMessage);
 
   const scrollToTrips = () => {
@@ -351,12 +380,12 @@ export function DestinationDetailView({
           <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
             <span
               className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide shadow-sm ${
-                pkg.tripType === 'open_trip'
+                pkg.tripType === 'group_tours'
                   ? 'bg-[#FACC15] text-[#0B2D48]'
                   : 'bg-[#0B3B73] text-white'
               }`}
             >
-              {pkg.tripType === 'open_trip' ? t.nav.openTrip : t.nav.privateTrip}
+              {getCategoryLabel(categories, pkg.tripType, lang)}
             </span>
           </div>
           <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-bold text-white">
@@ -419,18 +448,21 @@ export function DestinationDetailView({
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <div>
+            <div className="tabular-nums leading-tight">
               {pkg.discountPerPax > 0 && (
-                <span className="block text-[11px] text-slate-400 line-through tabular-nums leading-none mb-0.5">
-                  {formatRupiah(pkg.pricePerPax)}
+                <span className="block text-[11px] text-slate-400 line-through leading-none mb-0.5">
+                  {formatDualPrice(pkg.pricePerPax, lang, usdRate).primary}
                 </span>
               )}
-              <div className="flex items-baseline gap-1 tabular-nums">
+              <div className="flex items-baseline gap-1">
                 <span className="text-lg sm:text-xl font-extrabold text-[#0066CC]">
-                  {formatRupiah(netPrice)}
+                  {formatDualPrice(netPrice, lang, usdRate, pkg.priceUsdOverride).primary}
                 </span>
                 <span className="text-xs text-slate-500">{t.featured.perPax}</span>
               </div>
+              <span className="block text-[11px] font-semibold text-slate-500">
+                ≈ {formatDualPrice(netPrice, lang, usdRate, pkg.priceUsdOverride).secondary} {lang === 'id' ? 'USD' : 'IDR'}
+              </span>
             </div>
 
             <button
@@ -532,10 +564,10 @@ export function DestinationDetailView({
           <div className="max-w-2xl text-white">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2">
               <span className="px-2.5 py-1 rounded-full bg-[#FACC15] text-[#0B2D48] text-[10px] sm:text-[11px] font-extrabold tracking-wide uppercase">
-                {openTrips.length} OPEN TRIP · {destination.provinceName}
+                {publishedPackages.length} TOURS · {destination.provinceName}
               </span>
               <span className="px-2.5 py-1 rounded-full bg-white/90 text-[#0B2D48] text-[10px] sm:text-[11px] font-bold uppercase">
-                {CATEGORY_LABELS[destination.category][lang]}
+                {destCategoryLabel}
               </span>
             </div>
 
@@ -568,14 +600,17 @@ export function DestinationDetailView({
               className="text-left bg-gradient-to-r from-[#FACC15] to-[#F59E0B] text-[#0B2D48] rounded-2xl px-4 py-2.5 shadow-lg hover:brightness-105 transition cursor-pointer"
             >
               <span className="block text-[9.5px] font-extrabold tracking-[0.14em] uppercase opacity-80">
-                {lang === 'id' ? 'OPEN TRIP MULAI DARI' : 'OPEN TRIPS FROM'}
+                {lang === 'id' ? 'TOURS MULAI DARI' : 'TOURS FROM'}
               </span>
               <div className="flex items-baseline gap-1 tabular-nums">
                 <span className="text-lg sm:text-2xl font-extrabold leading-tight">
-                  {formatRupiah(lowestNetPrice)}
+                  {formatDualPrice(lowestNetPrice, lang, usdRate).primary}
                 </span>
                 <span className="text-[11px] font-bold opacity-85">{t.featured.perPax}</span>
               </div>
+              <span className="block text-[11px] font-bold opacity-85 tabular-nums leading-tight mt-0.5">
+                ≈ {formatDualPrice(lowestNetPrice, lang, usdRate).secondary} {t.featured.perPax}
+              </span>
             </button>
 
             <div className="hidden sm:flex flex-col gap-1.5 w-full">
@@ -586,8 +621,8 @@ export function DestinationDetailView({
                     {lang === 'id' ? 'Pilihan Paket' : 'Available Trips'}
                   </span>
                   <span className="block text-[11px] font-bold">
-                    {openTrips.length} Open Trip
-                    {privateTrips.length > 0 ? ` · ${privateTrips.length} Private Trip` : ''}
+                    {publishedPackages.length} {lang === 'id' ? 'Paket Tour' : 'Tours'}
+                    {uniqueCategoryCount > 1 ? ` · ${uniqueCategoryCount} ${lang === 'id' ? 'Kategori' : 'Categories'}` : ''}
                   </span>
                 </div>
               </div>
@@ -668,8 +703,8 @@ export function DestinationDetailView({
         {[
           {
             icon: Users,
-            label: lang === 'id' ? 'OPEN TRIP AKTIF' : 'OPEN TRIPS',
-            val: `${openTrips.length} ${lang === 'id' ? 'Paket Tersedia' : 'Active Trips'}`,
+            label: lang === 'id' ? 'TOURS AKTIF' : 'ACTIVE TOURS',
+            val: `${publishedPackages.length} ${lang === 'id' ? 'Paket Tersedia' : 'Active Tours'}`,
           },
           {
             icon: Clock,
@@ -679,7 +714,7 @@ export function DestinationDetailView({
           {
             icon: Sparkles,
             label: lang === 'id' ? 'KATEGORI' : 'CATEGORY',
-            val: CATEGORY_LABELS[destination.category][lang],
+            val: destCategoryLabel,
           },
           {
             icon: MapPin,
@@ -732,30 +767,16 @@ export function DestinationDetailView({
                     : `TRIPS IN ${destination.name.toUpperCase()}`}
                 </p>
                 <h2 className="mt-0.5 text-lg sm:text-2xl font-extrabold text-[#0B2D48]">
-                  {tripFilter === 'open_trip'
+                  {tripFilter === 'all'
                     ? lang === 'id'
-                      ? `Semua Open Trip di ${destination.name}`
-                      : `All Open Trips in ${destination.name}`
-                    : tripFilter === 'private_trip'
-                    ? lang === 'id'
-                      ? `Private Trip di ${destination.name}`
-                      : `Private Trips in ${destination.name}`
-                    : lang === 'id'
-                    ? `Semua Paket Wisata di ${destination.name}`
-                    : `All Tour Packages in ${destination.name}`}
+                      ? `Semua Paket Wisata di ${destination.name}`
+                      : `All Tour Packages in ${destination.name}`
+                    : `${getCategoryLabel(categories, tripFilter, lang)} ${lang === 'id' ? 'di' : 'in'} ${destination.name}`}
                 </h2>
               </div>
 
-              <div className="inline-flex items-center p-1 rounded-full bg-sky-50 border border-sky-100 self-start sm:self-auto">
-                {(
-                  [
-                    ['open_trip', `${t.nav.openTrip} (${openTrips.length})`],
-                    ...(privateTrips.length > 0
-                      ? ([['private_trip', `${t.nav.privateTrip} (${privateTrips.length})`]] as const)
-                      : []),
-                    ['all', `${t.common.all} (${publishedPackages.length})`],
-                  ] as Array<[TripType | 'all', string]>
-                ).map(([value, label]) => (
+              <div className="inline-flex items-center p-1 rounded-full bg-sky-50 border border-sky-100 self-start sm:self-auto overflow-x-auto max-w-full">
+                {tripFilterTabs.map(([value, label]) => (
                   <button
                     key={value}
                     type="button"
@@ -816,7 +837,7 @@ export function DestinationDetailView({
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   <span className="px-2.5 py-1 rounded-full bg-sky-50 text-[#0B3B73] text-xs font-semibold">
-                    {CATEGORY_LABELS[destination.category][lang]}
+                    {destCategoryLabel}
                   </span>
                   <span className="px-2.5 py-1 rounded-full bg-sky-50 text-[#0B3B73] text-xs font-semibold">
                     {destination.provinceName}
@@ -1027,8 +1048,8 @@ export function DestinationDetailView({
           <section className="bg-gradient-to-br from-[#EFF8FF] to-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-sky-100 shadow-xs">
             <h2 className="text-lg sm:text-xl font-extrabold text-[#0B2D48]">
               {lang === 'id'
-                ? `Tanya Tentang Open Trip ${destination.name}`
-                : `Ask About ${destination.name} Open Trips`}
+                ? `Tanya Tentang Tours di ${destination.name}`
+                : `Ask About ${destination.name} Tours`}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-1 mb-4">
               {lang === 'id'
@@ -1073,25 +1094,30 @@ export function DestinationDetailView({
                 {destination.provinceName}
               </p>
               <h2 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[#0B2D48]">
-                {lang === 'id' ? `Ringkasan Open Trip ${destination.name}` : `${destination.name} Open Trip Summary`}
+                {lang === 'id' ? `Ringkasan Tours ${destination.name}` : `${destination.name} Tours Summary`}
               </h2>
-              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-xs text-slate-500">{lang === 'id' ? 'Mulai' : 'From'}</span>
-                <span className="text-2xl font-extrabold text-[#0066CC]">
-                  {formatRupiah(lowestNetPrice)}
+              <div className="mt-1.5 tabular-nums">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-xs text-slate-500">{lang === 'id' ? 'Mulai' : 'From'}</span>
+                  <span className="text-2xl font-extrabold text-[#0066CC]">
+                    {formatDualPrice(lowestNetPrice, lang, usdRate).primary}
+                  </span>
+                  <span className="text-xs text-slate-500">{t.featured.perPax}</span>
+                </div>
+                <span className="block text-[11px] font-semibold text-slate-500">
+                  ≈ {formatDualPrice(lowestNetPrice, lang, usdRate).secondary} {lang === 'id' ? 'USD' : 'IDR'}
                 </span>
-                <span className="text-xs text-slate-500">{t.featured.perPax}</span>
               </div>
             </div>
 
-            {openTrips.length > 0 && (
+            {publishedPackages.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-bold text-[#0B2D48]">
                   {lang === 'id'
-                    ? `Daftar Open Trip (${openTrips.length})`
-                    : `Open Trips (${openTrips.length})`}
+                    ? `Daftar Tours (${publishedPackages.length})`
+                    : `Available Tours (${publishedPackages.length})`}
                 </p>
-                {openTrips.map((pkg) => {
+                {publishedPackages.map((pkg) => {
                   const net = pkg.pricePerPax - pkg.discountPerPax;
                   const next = pkg.schedules[0];
                   return (
@@ -1110,9 +1136,14 @@ export function DestinationDetailView({
                           {next ? ` · ${next.departureDate}` : ''}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-[#0066CC] tabular-nums whitespace-nowrap shrink-0">
-                        {formatRupiah(net)}
-                      </span>
+                      <div className="text-right tabular-nums leading-tight shrink-0">
+                        <span className="block text-xs font-extrabold text-[#0066CC] whitespace-nowrap">
+                          {formatDualPrice(net, lang, usdRate, pkg.priceUsdOverride).primary}
+                        </span>
+                        <span className="block text-[10px] font-semibold text-slate-500 whitespace-nowrap">
+                          ≈ {formatDualPrice(net, lang, usdRate, pkg.priceUsdOverride).secondary}
+                        </span>
+                      </div>
                     </button>
                   );
                 })}
@@ -1146,8 +1177,8 @@ export function DestinationDetailView({
               className="w-full py-3 rounded-full bg-[#0066CC] hover:bg-[#0052A3] text-white text-sm font-bold shadow-md transition-colors cursor-pointer"
             >
               {lang === 'id'
-                ? `Lihat ${openTrips.length} Open Trip di ${destination.name}`
-                : `View ${openTrips.length} Open Trips`}
+                ? `Lihat ${publishedPackages.length} Tours di ${destination.name}`
+                : `View ${publishedPackages.length} Tours`}
             </button>
 
             <button
@@ -1156,12 +1187,12 @@ export function DestinationDetailView({
                 onNavigate({
                   page: 'packages',
                   destinationSlug: destination.slug,
-                  tripType: 'open_trip',
+                  tripType: 'all',
                 })
               }
               className="w-full py-2.5 rounded-full bg-sky-50 hover:bg-sky-100 text-[#0B3B73] text-xs font-bold transition-colors cursor-pointer"
             >
-              {lang === 'id' ? 'Buka di Katalog Open Trip' : 'Open in Catalog Filter'}
+              {lang === 'id' ? 'Buka di Katalog Tours' : 'Open in Tours Catalog'}
             </button>
 
             <a
@@ -1232,10 +1263,13 @@ export function DestinationDetailView({
       >
         <div className="min-w-0">
           <span className="block text-[9.5px] font-semibold text-slate-500 leading-none">
-            {openTrips.length} Open Trip · {lang === 'id' ? 'Mulai' : 'From'}
+            {publishedPackages.length} Tours · {lang === 'id' ? 'Mulai' : 'From'}
           </span>
           <span className="block text-sm font-extrabold text-[#0066CC] tabular-nums leading-tight mt-0.5">
-            {formatRupiah(lowestNetPrice)}
+            {formatDualPrice(lowestNetPrice, lang, usdRate).primary}
+          </span>
+          <span className="block text-[10px] font-semibold text-slate-500 tabular-nums leading-tight">
+            ≈ {formatDualPrice(lowestNetPrice, lang, usdRate).secondary}
           </span>
         </div>
         <button
@@ -1243,7 +1277,7 @@ export function DestinationDetailView({
           onClick={scrollToTrips}
           className="px-4 py-2 rounded-full bg-[#0066CC] hover:bg-[#0052A3] text-white text-xs font-extrabold shadow-sm cursor-pointer whitespace-nowrap shrink-0"
         >
-          {lang === 'id' ? 'Lihat Open Trip' : 'View Open Trips'}
+          {lang === 'id' ? 'Lihat Tours' : 'View Tours'}
         </button>
       </div>
 

@@ -11,6 +11,7 @@ import type {
   Operator,
   PlatformSettings,
   TourPackage,
+  TripCategory,
 } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
 import { PAPUA_PROVINCES } from '../data/seedData';
@@ -22,6 +23,7 @@ import { DestinationDetailView } from './DestinationDetailView';
 interface DestinationsListProps {
   lang: Language;
   destinations: Destination[];
+  categories?: TripCategory[];
   initialProvinceId?: string;
   initialOpenMap?: boolean;
   onNavigate: (route: AppRoute) => void;
@@ -30,6 +32,7 @@ interface DestinationsListProps {
 export function DestinationsListPage({
   lang,
   destinations,
+  categories: cmsCategories = [],
   initialProvinceId = '',
   initialOpenMap = false,
   onNavigate,
@@ -49,13 +52,19 @@ export function DestinationsListPage({
     });
   }, [destinations, provinceFilter, categoryFilter, maxPrice]);
 
-  const categories = [
-    { value: 'marine', label: lang === 'id' ? 'Bahari & Diving' : 'Marine & Diving' },
-    { value: 'island', label: lang === 'id' ? 'Pulau & Pantai' : 'Islands & Beaches' },
-    { value: 'culture', label: lang === 'id' ? 'Budaya' : 'Culture' },
-    { value: 'highland', label: lang === 'id' ? 'Pegunungan' : 'Highlands' },
-    { value: 'wildlife', label: lang === 'id' ? 'Satwa & Taman Nasional' : 'Wildlife & Parks' },
-  ];
+  const categories =
+    cmsCategories.length > 0
+      ? cmsCategories
+          .filter((c) => c.group === 'destination_theme' && c.active)
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map((c) => ({ value: c.slug, label: c.name[lang] || c.name.id }))
+      : [
+          { value: 'marine', label: lang === 'id' ? 'Bahari & Diving' : 'Marine & Diving' },
+          { value: 'island', label: lang === 'id' ? 'Pulau & Pantai' : 'Islands & Beaches' },
+          { value: 'culture', label: lang === 'id' ? 'Budaya' : 'Culture' },
+          { value: 'highland', label: lang === 'id' ? 'Pegunungan' : 'Highlands' },
+          { value: 'wildlife', label: lang === 'id' ? 'Satwa & Taman Nasional' : 'Wildlife & Parks' },
+        ];
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -226,6 +235,7 @@ interface DestinationDetailProps {
   relatedPackages: TourPackage[];
   allDestinations?: Destination[];
   operators?: Operator[];
+  categories?: TripCategory[];
   settings: PlatformSettings;
   onNavigate: (route: AppRoute) => void;
 }
@@ -233,6 +243,7 @@ interface DestinationDetailProps {
 export function DestinationDetailPage({
   allDestinations = [],
   operators = [],
+  categories = [],
   ...props
 }: DestinationDetailProps) {
   return (
@@ -240,6 +251,7 @@ export function DestinationDetailPage({
       {...props}
       allDestinations={allDestinations}
       operators={operators}
+      categories={categories}
     />
   );
 }

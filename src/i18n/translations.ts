@@ -37,7 +37,6 @@ export const TRANSLATIONS = {
     services: {
       openTrip: { title: 'Open Trip', sub: 'Gabung Petualangan' },
       privateTrip: { title: 'Private Trip', sub: 'Rute Sesuai Keinginan' },
-      speedboat: { title: 'Speedboat', sub: 'Jelajah Lewat Laut' },
       accommodation: { title: 'Akomodasi', sub: 'Menginap di Surga' },
       destinations: { title: 'Destinasi', sub: 'Temukan Spot Terbaik' },
     },
@@ -75,7 +74,7 @@ export const TRANSLATIONS = {
         {
           num: '01',
           title: 'Pilih Paket & Jadwal',
-          desc: 'Bandingkan Open Trip atau Private Trip berdasarkan destinasi, durasi, tanggal, dan sisa kuota.',
+          desc: 'Bandingkan Group, Underwater, Culture, Trekking, atau Wildlife Tours berdasarkan destinasi, durasi, tanggal, dan sisa kuota.',
         },
         {
           num: '02',
@@ -200,7 +199,6 @@ export const TRANSLATIONS = {
     services: {
       openTrip: { title: 'Open Trip', sub: 'Join the Adventure' },
       privateTrip: { title: 'Private Trip', sub: 'Travel Your Way' },
-      speedboat: { title: 'Speedboat', sub: 'Explore by Sea' },
       accommodation: { title: 'Accommodation', sub: 'Stay in Paradise' },
       destinations: { title: 'Destinations', sub: 'Find Your Spot' },
     },
@@ -238,7 +236,7 @@ export const TRANSLATIONS = {
         {
           num: '01',
           title: 'Pick Package & Schedule',
-          desc: 'Compare Open Trips or Private Trips by destination, duration, dates, and remaining quota.',
+          desc: 'Compare Group, Underwater, Culture, Trekking, or Wildlife Tours by destination, duration, dates, and remaining quota.',
         },
         {
           num: '02',

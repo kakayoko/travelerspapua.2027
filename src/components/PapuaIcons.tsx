@@ -270,18 +270,6 @@ export function PrivateTripColorIcon({ className = 'w-9 h-9' }: { className?: st
   );
 }
 
-export function SpeedboatColorIcon({ className = 'w-9 h-9' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 44 44" fill="none" className={className} aria-hidden="true">
-      <path d="M5 33 Q14 29 22 33 T39 33" stroke="#0EA5E9" strokeWidth="2.8" strokeLinecap="round" fill="none" />
-      <path d="M14 22 L17 15 H28 L32 22 Z" fill="#FFFFFF" stroke="#0B2D48" strokeWidth="1.4" />
-      <rect x="19" y="17" width="8" height="3.5" rx="1" fill="#38BDF8" />
-      <path d="M6 22 H37 L33 30 H10 Z" fill="#0284C7" />
-      <path d="M7.5 25 H35.5 L34.5 27.5 H8.5 Z" fill="#DC2626" />
-    </svg>
-  );
-}
-
 export function AccommodationColorIcon({ className = 'w-9 h-9' }: { className?: string }) {
   return (
     <svg viewBox="0 0 44 44" fill="none" className={className} aria-hidden="true">

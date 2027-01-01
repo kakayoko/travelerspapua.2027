@@ -62,7 +62,7 @@ export function Header({
     },
     {
       id: 'packages',
-      label: lang === 'id' ? 'Paket Trip' : 'Trip Packages',
+      label: lang === 'id' ? 'Tours' : 'Tours',
       target: { page: 'packages', tripType: 'all' },
       active: route.page === 'packages' || route.page === 'package-detail',
       icon: Compass,

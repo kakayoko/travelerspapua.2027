@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Anchor,
   Compass,
   Home,
   LayoutDashboard,
@@ -53,13 +52,6 @@ export function MobileBottomTabBar({
       onClick: () => onNavigate({ page: 'destinations' }),
     },
     {
-      id: 'speedboat',
-      label: 'Speedboat',
-      icon: Anchor,
-      active: route.page === 'speedboat',
-      onClick: () => onNavigate({ page: 'speedboat' }),
-    },
-    {
       id: 'dashboard',
       label: lang === 'id' ? 'Dashboard' : 'Dashboard',
       icon: LayoutDashboard,
@@ -75,7 +67,7 @@ export function MobileBottomTabBar({
       className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-xl border-t border-sky-100 shadow-[0_-8px_24px_rgba(6,45,72,0.10)]"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="max-w-2xl mx-auto grid grid-cols-5 h-[58px] px-1">
+      <div className="max-w-2xl mx-auto grid grid-cols-4 h-[58px] px-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           return (

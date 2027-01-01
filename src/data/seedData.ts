@@ -9,6 +9,7 @@ import type {
   PapuaProvince,
   PlatformSettings,
   TourPackage,
+  TripCategory,
   User,
 } from '../types';
 
@@ -310,8 +311,8 @@ export const SEED_OPERATORS: Operator[] = [
     phone: '+62 821-9888-2211',
     regions: ['Papua Barat Daya', 'Papua Barat'],
     description: {
-      id: 'Operator bahari lokal berbasis Sorong & Waisai dengan armada speedboat terawat, pemandu selam bersertifikat, dan kemitraan erat dengan kampung adat Arborek.',
-      en: 'Local marine operator based in Sorong & Waisai operating maintained speedboats, certified dive guides, and community partnerships in Arborek village.',
+      id: 'Operator bahari lokal berbasis Sorong & Waisai dengan armada laut terawat, pemandu selam bersertifikat, dan kemitraan erat dengan kampung adat Arborek.',
+      en: 'Local marine operator based in Sorong & Waisai operating maintained tour boats, certified dive guides, and community partnerships in Arborek village.',
     },
     verified: true,
     status: 'approved',
@@ -417,14 +418,14 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'open-trip-raja-ampat-piaynemo-4h3m',
     destinationId: 1,
     operatorId: 1,
-    tripType: 'open_trip',
+    tripType: 'group_tours',
     title: {
-      id: 'Open Trip Raja Ampat: Piaynemo & Arborek 4H3M',
-      en: 'Raja Ampat Open Trip: Piaynemo & Arborek 4D3N',
+      id: 'Group Tour Raja Ampat: Piaynemo & Arborek 4H3M',
+      en: 'Raja Ampat Group Tour: Piaynemo & Arborek 4D3N',
     },
     summary: {
-      id: 'Jelajahi ikon karst Piaynemo, Telaga Bintang, Pasir Timbul, snorkeling Friwen, dan desa wisata Arborek dengan speedboat nyaman.',
-      en: 'Discover iconic Piaynemo karst, Star Lagoon, Pasir Timbul sandbar, Friwen snorkeling, and Arborek village by fast speedboat.',
+      id: 'Jelajahi ikon karst Piaynemo, Telaga Bintang, Pasir Timbul, snorkeling Friwen, dan desa wisata Arborek dengan transportasi laut nyaman.',
+      en: 'Discover iconic Piaynemo karst, Star Lagoon, Pasir Timbul sandbar, Friwen snorkeling, and Arborek village by comfortable sea transfer.',
     },
     durationDays: 4,
     durationNights: 3,
@@ -477,7 +478,7 @@ export const SEED_PACKAGES: TourPackage[] = [
     ],
     inclusions: [
       { id: 'Tiket kapal cepat Sorong–Waisai PP', en: 'Roundtrip Sorong–Waisai fast ferry tickets' },
-      { id: 'Speedboat island hopping & BBM', en: 'Island-hopping speedboat & fuel' },
+      { id: 'Transportasi laut island hopping & BBM', en: 'Island-hopping sea transfer & fuel' },
       { id: 'Akomodasi homestay AC 3 malam', en: '3 nights AC waterfront homestay' },
       { id: 'Makan 3x sehari & air mineral', en: '3 daily meals & drinking water' },
       { id: 'Pemandu lokal & perlengkapan snorkeling', en: 'Local guide & snorkel gear' },
@@ -502,10 +503,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'private-trip-wayag-raja-ampat-5h4m',
     destinationId: 1,
     operatorId: 1,
-    tripType: 'private_trip',
+    tripType: 'trekking_tours',
     title: {
-      id: 'Private Trip Ekspedisi Wayag & Pos Hiu 5H4M',
-      en: 'Wayag Expedition & Shark Post Private Trip 5D4N',
+      id: 'Trekking Tour Wayag & Puncak Karst 5H4M',
+      en: 'Wayag & Karst Peak Trekking Tour 5D4N',
     },
     summary: {
       id: 'Pengalaman eksklusif tanpa gabung peserta lain menuju gugusan pulau Wayag Utara, Kabui Bay, dan penginapan resort atas air.',
@@ -530,7 +531,7 @@ export const SEED_PACKAGES: TourPackage[] = [
       {
         day: 1,
         title: { id: 'Sorong – Teluk Kabui – Resort', en: 'Sorong – Kabui Bay – Resort' },
-        description: { id: 'Private speedboat langsung menuju resort tepi pantai melalui formasi Batu Pensil.', en: 'Direct private speedboat to waterfront resort past Pencil Rock.' },
+        description: { id: 'Transportasi laut privat langsung menuju resort tepi pantai melalui formasi Batu Pensil.', en: 'Direct private sea transfer to waterfront resort past Pencil Rock.' },
       },
       {
         day: 2,
@@ -554,7 +555,7 @@ export const SEED_PACKAGES: TourPackage[] = [
       },
     ],
     inclusions: [
-      { id: 'Private speedboat twin-engine & kru', en: 'Private twin-engine speedboat & crew' },
+      { id: 'Armada laut privat & kru', en: 'Private tour vessel & crew' },
       { id: 'Resort tepi pantai 4 malam', en: '4 nights beachfront eco-resort' },
       { id: 'Dokumentasi drone & foto bawah air', en: 'Drone & underwater photography' },
       { id: 'Seluruh makan selama perjalanan', en: 'All meals throughout the itinerary' },
@@ -577,10 +578,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'open-trip-biak-padaido-3h2m',
     destinationId: 2,
     operatorId: 3,
-    tripType: 'open_trip',
+    tripType: 'group_tours',
     title: {
-      id: 'Open Trip Biak & Kepulauan Padaido 3H2M',
-      en: 'Biak & Padaido Islands Open Trip 3D2N',
+      id: 'Group Tour Biak & Kepulauan Padaido 3H2M',
+      en: 'Biak & Padaido Islands Group Tour 3D2N',
     },
     summary: {
       id: 'Nikmati pantai pasir putih Pulau Owi & Auki, terumbu karang dangkal yang jernih, serta wisata alam Air Terjun Wafsarak.',
@@ -626,10 +627,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'cultural-trip-wamena-baliem-4h3m',
     destinationId: 3,
     operatorId: 2,
-    tripType: 'open_trip',
+    tripType: 'culture_tours',
     title: {
-      id: 'Wisata Budaya Wamena & Lembah Baliem 4H3M',
-      en: 'Wamena & Baliem Valley Cultural Trip 4D3N',
+      id: 'Culture Tour Wamena & Lembah Baliem 4H3M',
+      en: 'Wamena & Baliem Valley Culture Tour 4D3N',
     },
     summary: {
       id: 'Menyelami kehidupan tradisional Suku Dani, rumah adat Honai, Pasir Putih pegunungan, dan Telaga Biru di tanah Papua Pegunungan.',
@@ -675,10 +676,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'private-trip-merauke-wasur-3h2m',
     destinationId: 4,
     operatorId: 4,
-    tripType: 'private_trip',
+    tripType: 'wildlife_nature_tours',
     title: {
-      id: 'Private Trip Merauke: Wasur & 0 Km Sota 3H2M',
-      en: 'Merauke Private Trip: Wasur & 0 Km Sota 3D2N',
+      id: 'Wildlife / Nature Tour Wasur & 0 Km Sota 3H2M',
+      en: 'Wasur & 0 Km Sota Wildlife / Nature Tour 3D2N',
     },
     summary: {
       id: 'Petualangan ujung selatan Indonesia mengunjungi Taman Nasional Wasur, sarang semut raksasa Musamus, dan perbatasan Sota.',
@@ -721,10 +722,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'open-trip-nabire-hiu-paus-3h2m',
     destinationId: 8,
     operatorId: 3,
-    tripType: 'open_trip',
+    tripType: 'underwater_tours',
     title: {
-      id: 'Open Trip Nabire: Hiu Paus Kwatisore 3H2M',
-      en: 'Nabire Open Trip: Kwatisore Whale Sharks 3D2N',
+      id: 'Underwater Tour Nabire: Hiu Paus Kwatisore 3H2M',
+      en: 'Nabire Underwater Tour: Kwatisore Whale Sharks 3D2N',
     },
     summary: {
       id: 'Pengalaman langka berenang aman bersama hiu paus di perairan tenang Taman Nasional Teluk Cenderawasih.',
@@ -749,7 +750,7 @@ export const SEED_PACKAGES: TourPackage[] = [
     ],
     inclusions: [
       { id: 'Izin Taman Nasional Teluk Cenderawasih', en: 'Cenderawasih Bay National Park permit' },
-      { id: 'Speedboat & pemandu', en: 'Speedboat & licensed guide' },
+      { id: 'Transportasi laut & pemandu', en: 'Sea transfer & licensed guide' },
       { id: 'Akomodasi 2 malam & makan', en: '2 nights lodging & meals' },
     ],
     exclusions: [{ id: 'Tiket pesawat', en: 'Airfare' }],
@@ -766,10 +767,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'open-trip-raja-ampat-misool-4h3m',
     destinationId: 1,
     operatorId: 1,
-    tripType: 'open_trip',
+    tripType: 'underwater_tours',
     title: {
-      id: 'Open Trip Raja Ampat: Misool & Karst Selatan 4H3M',
-      en: 'Raja Ampat Open Trip: Misool & South Karst 4D3N',
+      id: 'Underwater Tour Misool: Karst & Reef Snorkeling 4H3M',
+      en: 'Misool Underwater Tour: Karst & Reef Snorkeling 4D3N',
     },
     summary: {
       id: 'Jelajahi sisi selatan Raja Ampat yang eksotis: Danau Ubur-Ubur Lenmakana, Puncak Harfat, Balbulol, dan Goa Keramat Misool.',
@@ -798,7 +799,7 @@ export const SEED_PACKAGES: TourPackage[] = [
     ],
     inclusions: [
       { id: 'Transport laut Sorong–Misool PP', en: 'Roundtrip Sorong–Misool sea transfer' },
-      { id: 'Speedboat hopping & bahan bakar', en: 'Island-hopping speedboat & fuel' },
+      { id: 'Transportasi laut hopping & bahan bakar', en: 'Island-hopping sea transfer & fuel' },
       { id: 'Penginapan 3 malam & makan 3x sehari', en: '3 nights lodging & daily meals' },
       { id: 'Pemandu lokal & alat snorkeling', en: 'Local guide & snorkel gear' },
     ],
@@ -820,10 +821,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'open-trip-biak-utara-wafsarak-2h1m',
     destinationId: 2,
     operatorId: 3,
-    tripType: 'open_trip',
+    tripType: 'trekking_tours',
     title: {
-      id: 'Open Trip Biak Utara: Wafsarak & Goa Jepang 2H1M',
-      en: 'North Biak Open Trip: Wafsarak & Heritage 2D1N',
+      id: 'Trekking Tour Biak Utara: Wafsarak & Gua Jepang 2H1M',
+      en: 'North Biak Trekking Tour: Wafsarak & Heritage 2D1N',
     },
     summary: {
       id: 'Liburan singkat akhir pekan mengunjungi Air Terjun Wafsarak, Pantai Batu Picah, dan situs bersejarah Gua Binsari.',
@@ -865,10 +866,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'open-trip-merauke-wasur-sota-3h2m',
     destinationId: 4,
     operatorId: 4,
-    tripType: 'open_trip',
+    tripType: 'wildlife_nature_tours',
     title: {
-      id: 'Open Trip Merauke: Safari Wasur & Tugu 0 Km 3H2M',
-      en: 'Merauke Open Trip: Wasur Safari & 0 Km Sota 3D2N',
+      id: 'Wildlife / Nature Tour Safari Wasur & Musamus 3H2M',
+      en: 'Wasur Safari & Musamus Wildlife / Nature Tour 3D2N',
     },
     summary: {
       id: 'Trip gabungan hemat menuju Taman Nasional Wasur, sarang semut raksasa Musamus, dan titik perbatasan RI–PNG Sota.',
@@ -911,10 +912,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'open-trip-sorong-doom-mangrove-2h1m',
     destinationId: 5,
     operatorId: 1,
-    tripType: 'open_trip',
+    tripType: 'culture_tours',
     title: {
-      id: 'Open Trip Sorong: Pulau Doom & Mangrove 2H1M',
-      en: 'Sorong Open Trip: Doom Island & Mangrove 2D1N',
+      id: 'Culture Tour Sorong: Pulau Doom & Mangrove 2H1M',
+      en: 'Sorong Culture Tour: Doom Island & Mangrove 2D1N',
     },
     summary: {
       id: 'Eksplorasi sisi hangat Kota Sorong: menyeberang becak keliling Pulau Doom, hutan Mangrove Klawalu, dan kuliner laut Tembok Berlin.',
@@ -956,10 +957,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'open-trip-jayapura-sentani-baseg-3h2m',
     destinationId: 6,
     operatorId: 2,
-    tripType: 'open_trip',
+    tripType: 'group_tours',
     title: {
-      id: 'Open Trip Jayapura: Danau Sentani & Base-G 3H2M',
-      en: 'Jayapura Open Trip: Lake Sentani & Base-G 3D2N',
+      id: 'Group Tour Jayapura: Danau Sentani & Base-G 3H2M',
+      en: 'Jayapura Group Tour: Lake Sentani & Base-G 3D2N',
     },
     summary: {
       id: 'Perpaduan danau, bukit, dan pantai terbaik di ibu kota Papua: Pulau Asei, Jembatan Merah Youtefa, Bukit Teletubbies, dan Pantai Base-G.',
@@ -1002,10 +1003,10 @@ export const SEED_PACKAGES: TourPackage[] = [
     slug: 'open-trip-kaimana-teluk-triton-4h3m',
     destinationId: 7,
     operatorId: 1,
-    tripType: 'open_trip',
+    tripType: 'underwater_tours',
     title: {
-      id: 'Open Trip Kaimana: Teluk Triton & Lukisan Purba 4H3M',
-      en: 'Kaimana Open Trip: Triton Bay & Rock Art 4D3N',
+      id: 'Underwater Tour Kaimana: Teluk Triton & Reef 4H3M',
+      en: 'Kaimana Underwater Tour: Triton Bay & Reef 4D3N',
     },
     summary: {
       id: 'Ekspedisi permata tersembunyi Papua Barat: snorkeling karang lunak Teluk Triton, tebing lukisan purba, dan senja emas Kaimana.',
@@ -1031,7 +1032,7 @@ export const SEED_PACKAGES: TourPackage[] = [
     ],
     inclusions: [
       { id: 'Hotel / resort lokal 3 malam', en: '3 nights local hotel / resort' },
-      { id: 'Speedboat eksplorasi Teluk Triton', en: 'Triton Bay exploration speedboat' },
+      { id: 'Kapal eksplorasi Teluk Triton', en: 'Triton Bay exploration boat' },
       { id: 'Pemandu lokal, makan, & alat snorkeling', en: 'Local guide, meals & snorkel gear' },
     ],
     exclusions: [{ id: 'Tiket pesawat ke Kaimana', en: 'Flights to Kaimana' }],
@@ -1062,7 +1063,7 @@ export const SEED_BOOKINGS: Booking[] = [
       { fullName: 'Rina Lestari', phone: '+62 812-4000-1122' },
       { fullName: 'Dimas Pratama', phone: '+62 812-4000-3344' },
     ],
-    notes: 'Mohon kursi depan speedboat bila tersedia.',
+    notes: 'Mohon kursi depan kapal bila tersedia.',
     subtotal: 9700000,
     serviceFeeTotal: 100000,
     discountTotal: 300000,
@@ -1337,12 +1338,65 @@ export const SEED_SETTINGS: PlatformSettings = {
       en: 'Explore Papua, One Journey at a Time.',
     },
   },
+  aboutPage: {
+    kicker: { id: 'TENTANG KAMI', en: 'ABOUT US' },
+    title: {
+      id: 'Jelajahi Jejak Tersembunyi Papua, Indonesia',
+      en: 'Explore the Hidden Trails of Papua, Indonesia',
+    },
+    body: {
+      id: 'Hi, kami TravelersPapua — berlokasi di Sorong, Papua Barat Daya, Indonesia.\n\nKami memberikan informasi dan akan menemani Anda untuk berkunjung serta menjelajahi keindahan Papua Barat Daya di berbagai kota dan destinasi di dalamnya. Dapatkan inspirasi dari berbagai kemungkinan wisata di Papua Barat Daya yang kami tawarkan. Kami dengan senang hati akan mengatur perjalanan Anda.',
+      en: 'Hi, we are TravelersPapua — based in Sorong, Southwest Papua, Indonesia.\n\nWe provide trusted local guidance and accompany you in exploring the beauty of Southwest Papua across its cities, islands, and hidden trails. Get inspired by the wide range of tours we offer and we will be happy to arrange your journey.',
+    },
+    heroImageUrl: ASSETS.heroRajaAmpat,
+    cards: [
+      {
+        id: 'about-1',
+        title: { id: 'Berbasis di Sorong, Papua Barat Daya', en: 'Based in Sorong, Southwest Papua' },
+        description: {
+          id: 'Tim lokal siap memberi informasi rute terbaik, akses kota, hingga titik keberangkatan menuju Raja Ampat dan sekitarnya.',
+          en: 'Local coordinators ready with route insights, city logistics, and gateway access to Raja Ampat and nearby regions.',
+        },
+      },
+      {
+        id: 'about-2',
+        title: { id: '5 Kategori Tour Lengkap', en: '5 Curated Tour Categories' },
+        description: {
+          id: 'Pilihan Group Tours, Underwater Tours, Culture Tours, Trekking Tours, dan Wildlife / Nature Tours dengan jadwal fleksibel.',
+          en: 'Curated Group, Underwater, Culture, Trekking, and Wildlife / Nature Tours with flexible schedules.',
+        },
+      },
+      {
+        id: 'about-3',
+        title: { id: 'Kami Atur Perjalanan Anda', en: 'End-to-End Trip Planning' },
+        description: {
+          id: 'Dari inspirasi destinasi, itinerary lengkap, harga transparan, hingga booking dan pendampingan selama di Papua.',
+          en: 'From inspiration and full itineraries to transparent pricing, easy booking, and on-ground support.',
+        },
+      },
+    ],
+  },
+  policiesContent: {
+    terms: {
+      id: '1. Peserta wajib memberikan identitas yang valid saat pemesanan.\n2. Booking dikonfirmasi setelah bukti pembayaran diverifikasi admin.\n3. Jadwal laut dan penerbangan menyesuaikan kondisi cuaca demi keselamatan bersama.',
+      en: '1. Travelers must provide valid identification details upon booking.\n2. Bookings are confirmed once payment proof is verified by admin.\n3. Marine and flight schedules may adjust based on weather conditions for safety.',
+    },
+    privacy: {
+      id: 'Data pribadi peserta (nama, email, nomor WhatsApp, dan identitas manifest) hanya digunakan untuk operasional perjalanan, pemesanan armada, serta perizinan destinasi dan tidak dijual kepada pihak ketiga.',
+      en: 'Personal data (name, email, WhatsApp, and manifest ID) is strictly used for trip operations, vessel charters, and destination permits and is never sold to third parties.',
+    },
+    cancellation: {
+      id: 'Pembatalan H-14 mendapat refund 100%, H-7 hingga H-13 mendapat refund 50%, dan di bawah H-7 tidak dapat direfund (kecuali force majeure).',
+      en: 'Cancellations 14+ days prior receive a 100% refund, 7–13 days receive 50%, and under 7 days are non-refundable (except force majeure).',
+    },
+  },
   whatsappNumber: '+62 8214959955',
   supportEmail: 'info@travelerspapua.com',
   address: 'Sorong, Papua Barat Daya — Jl. Puncak Arfak No. 49, Kampung Baru',
   instagramHandle: 'travelerspapua',
   defaultCommissionRatePercent: 5,
   paymentDeadlineHours: 24,
+  usdExchangeRate: 16000,
   defaultCancellationPolicy: {
     id: 'Pembatalan H-14 mendapat refund 100%, H-7 hingga H-13 mendapat refund 50%, dan di bawah H-7 tidak dapat direfund (kecuali force majeure).',
     en: 'Cancellations 14+ days prior receive a 100% refund, 7–13 days receive 50%, and under 7 days are non-refundable (except force majeure).',
@@ -1404,3 +1458,137 @@ export const SEED_AUDIT_LOGS: AuditLog[] = [
     createdAt: '2026-12-20T09:15:00Z',
   },
 ];
+
+export const SEED_TRIP_CATEGORIES: TripCategory[] = [
+  {
+    id: 1,
+    slug: 'group_tours',
+    group: 'trip_type',
+    name: { id: 'Group Tours', en: 'Group Tours' },
+    description: {
+      id: 'Perjalanan seru bersama rombongan atau peserta terjadwal dengan rute terbaik Papua Barat Daya.',
+      en: 'Scheduled group departures exploring the best highlights of Southwest Papua together.',
+    },
+    imageUrl: ASSETS.destRajaAmpat,
+    active: true,
+    sortOrder: 1,
+  },
+  {
+    id: 2,
+    slug: 'underwater_tours',
+    group: 'trip_type',
+    name: { id: 'Underwater Tours', en: 'Underwater Tours' },
+    description: {
+      id: 'Snorkeling, diving, terumbu karang kelas dunia, dan berenang bersama hiu paus.',
+      en: 'Snorkeling, diving, pristine coral reefs, and whale shark encounters.',
+    },
+    imageUrl: ASSETS.destBiak,
+    active: true,
+    sortOrder: 2,
+  },
+  {
+    id: 3,
+    slug: 'culture_tours',
+    group: 'trip_type',
+    name: { id: 'Culture Tours', en: 'Culture Tours' },
+    description: {
+      id: 'Jelajahi tradisi autentik, kampung adat, sejarah lokal, dan keramahan masyarakat Papua.',
+      en: 'Experience living traditions, heritage villages, local history, and Papuan hospitality.',
+    },
+    imageUrl: ASSETS.heroRajaAmpat,
+    active: true,
+    sortOrder: 3,
+  },
+  {
+    id: 4,
+    slug: 'trekking_tours',
+    group: 'trip_type',
+    name: { id: 'Trekking Tours', en: 'Trekking Tours' },
+    description: {
+      id: 'Pendakian bukit karst, air terjun tersembunyi, dan jalur alam menantang bersama pemandu lokal.',
+      en: 'Scenic karst viewpoints, hidden waterfalls, and guided nature trails across Papua.',
+    },
+    imageUrl: ASSETS.destRajaAmpat,
+    active: true,
+    sortOrder: 4,
+  },
+  {
+    id: 5,
+    slug: 'wildlife_nature_tours',
+    group: 'trip_type',
+    name: { id: 'Wildlife / Nature Tours', en: 'Wildlife / Nature Tours' },
+    description: {
+      id: 'Pengamatan satwa endemik, hutan mangrove, taman nasional, dan lanskap liar Papua.',
+      en: 'Endemic wildlife watching, mangrove ecosystems, national parks, and wild Papuan landscapes.',
+    },
+    imageUrl: ASSETS.destMerauke,
+    active: true,
+    sortOrder: 5,
+  },
+  {
+    id: 6,
+    slug: 'marine',
+    group: 'destination_theme',
+    name: { id: 'Bahari & Diving', en: 'Marine & Diving' },
+    description: {
+      id: 'Terumbu karang, snorkeling, diving, dan wisata bawah laut Papua.',
+      en: 'Coral reefs, snorkeling, diving, and marine adventures in Papua.',
+    },
+    imageUrl: ASSETS.destRajaAmpat,
+    active: true,
+    sortOrder: 1,
+  },
+  {
+    id: 7,
+    slug: 'island',
+    group: 'destination_theme',
+    name: { id: 'Pulau & Pantai', en: 'Islands & Beaches' },
+    description: {
+      id: 'Island hopping, pasir timbul, dan pantai tropis jernih.',
+      en: 'Island hopping, sandbars, and serene tropical coastlines.',
+    },
+    imageUrl: ASSETS.destBiak,
+    active: true,
+    sortOrder: 2,
+  },
+  {
+    id: 8,
+    slug: 'culture',
+    group: 'destination_theme',
+    name: { id: 'Budaya', en: 'Culture' },
+    description: {
+      id: 'Tradisi Honai, festival lembah, dan kearifan lokal Papua.',
+      en: 'Honai heritage, valley festivals, and authentic local traditions.',
+    },
+    imageUrl: null,
+    active: true,
+    sortOrder: 3,
+  },
+  {
+    id: 9,
+    slug: 'highland',
+    group: 'destination_theme',
+    name: { id: 'Pegunungan', en: 'Highlands' },
+    description: {
+      id: 'Ekspedisi lembah, danau tinggi, dan panorama pegunungan.',
+      en: 'Highland valley treks, alpine lakes, and mountain vistas.',
+    },
+    imageUrl: null,
+    active: true,
+    sortOrder: 4,
+  },
+  {
+    id: 10,
+    slug: 'wildlife',
+    group: 'destination_theme',
+    name: { id: 'Satwa & Taman Nasional', en: 'Wildlife & Parks' },
+    description: {
+      id: 'Pengamatan Cenderawasih, hiu paus, dan taman nasional.',
+      en: 'Birds of Paradise, whale sharks, and national park safaris.',
+    },
+    imageUrl: ASSETS.destMerauke,
+    active: true,
+    sortOrder: 5,
+  },
+];
+
